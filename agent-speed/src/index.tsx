@@ -10,6 +10,7 @@ import { turnMetricKey, useOutputRate } from "./use-output-rate";
 import { AgentSpeedSettings } from "./settings.js";
 
 type MetricTheme = { colors: { foregroundMuted: string }; spacing: { 1: number } };
+const webLiveLabelStyle = { display: "flex" } as const;
 
 export default function setup(ctx: PluginClientContext) {
   function Settings(props: PluginSettingsPageProps) {
@@ -47,7 +48,13 @@ export default function setup(ctx: PluginClientContext) {
     return (
       <View style={props.active ? styles.live : undefined}>
         {props.active ? <Zap size={13} color={(theme as MetricTheme).colors.foregroundMuted} aria-hidden /> : null}
-        {Platform.OS === "web" ? React.createElement("span", { title: tooltip }, text) : text}
+        {Platform.OS === "web"
+          ? React.createElement(
+              "div",
+              { title: tooltip, style: props.active ? webLiveLabelStyle : undefined },
+              text,
+            )
+          : text}
       </View>
     );
   }
