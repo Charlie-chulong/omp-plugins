@@ -1,0 +1,33 @@
+{
+  "name": "@omp-desktop/plugin-vibe-learning",
+  "version": "0.7.5",
+  "description": "Learn through illustrated answers, follow-up questions, and teach-back in OMP Desktop",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": ["dist", "src", "!src/**/*.test.*", "LICENSE"],
+  "scripts": {
+    "build": "npm run build --workspace=@omp-desktop/plugin && node ../../scripts/build-desktop-plugins.mjs plugins/vibe-learning",
+    "prepack": "npm run build"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/client.d.ts",
+      "source": "./src/client.tsx",
+      "import": "./dist/esm/client.js",
+      "require": "./dist/cjs/client.js",
+      "default": "./dist/esm/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "ompDesktop": {
+    "apiVersion": 1,
+    "id": "vibe-learning",
+    "owner": "desktop",
+    "entries": { "client": "./dist/esm/client.js", "native": "./dist/cjs/native.js" },
+    "capabilities": ["native.main", "agents.events", "agents.create", "agents.prompt"]
+  },
+  "dependencies": { "katex": "^0.16.47", "markdown-it": "^10.0.0", "zod": "^4.4.3" },
+  "devDependencies": { "@types/markdown-it": "^14.1.2", "@types/react": "~19.2.0" },
+  "peerDependencies": { "@omp-desktop/client": "0.7.4", "@omp-desktop/plugin": "0.7.4", "react": "19.1.0" }
+}
