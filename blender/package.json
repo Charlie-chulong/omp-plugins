@@ -1,0 +1,126 @@
+{
+  "name": "omp-blender-plugin",
+  "version": "3.1.0-alpha.1",
+  "description": "Native OMP × Blender: six session-scoped tools using the protocol-12 Gateway, headless jobs and viewport feedback.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sixtysevenlf/dsh-blender-plugin.git"
+  },
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/types/index.d.ts",
+  "engines": {
+    "node": ">=24.9.0"
+  },
+  "keywords": [
+    "omp",
+    "omp-desktop",
+    "blender",
+    "bpy",
+    "3d-modeling",
+    "ai-agent"
+  ],
+  "omp": {
+    "extensions": [
+      "./lib/index.js"
+    ],
+    "skills": [
+      "./skills/blender-modeling"
+    ]
+  },
+  "files": [
+    "extension",
+    "lib",
+    "!lib/.build.lock",
+    "!lib/.build-ok",
+    "runtime/py",
+    "runtime/ext",
+    "!runtime/ext/venv",
+    "!runtime/ext/node_modules",
+    "vendor",
+    "skills",
+    "docs",
+    "dsh-blender.config.example.json",
+    "README.md",
+    "CHANGELOG.md",
+    "MIGRATIONS.md",
+    "!**/__pycache__",
+    "!**/*.pyc"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "18.14.0",
+    "@types/node": "^24.9.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.13.0",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.0.5",
+    "vite": "^8.3.5",
+    "pyright": "1.1.414",
+    "@oh-my-pi/omptype": "18.14.0"
+  },
+  "scripts": {
+    "setup:dev": "node scripts/setup-dev.mjs",
+    "build": "node scripts/gen-routes.mjs && node scripts/gen-gateway-schema.mjs && node scripts/build.mjs all",
+    "build:extension": "node scripts/build-extension.mjs",
+    "build:win-helper": "node scripts/build-win-helper.mjs",
+    "check:win-helper": "node scripts/check-win-helper.mjs",
+    "check:extension": "node scripts/build-extension.mjs --check",
+    "typecheck": "node scripts/typecheck.mjs -p tsconfig.runtime.json && node scripts/build.mjs runtime && node scripts/typecheck.mjs && node scripts/typecheck.mjs -p tsconfig.test.json",
+    "typecheck:src": "node scripts/build.mjs runtime && node scripts/typecheck.mjs",
+    "typecheck:test": "node scripts/typecheck.mjs -p tsconfig.test.json",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "lint": "eslint src runtime --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"{src,tests,scripts,runtime}/**/*.{ts,mts,cts,js,mjs,cjs,json}\" \"*.{ts,json,yml,yaml}\" \"*.mjs\" \".prettierrc.json\"",
+    "format:check": "prettier --check \"{src,tests,scripts,runtime}/**/*.{ts,mts,cts,js,mjs,cjs,json}\" \"*.{ts,json,yml,yaml}\" \"*.mjs\" \".prettierrc.json\"",
+    "check:structure": "node scripts/check-structure.mjs",
+    "check:exceptions": "node scripts/check-exceptions.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
+    "gen:gateway-schema": "node scripts/gen-gateway-schema.mjs",
+    "check:gateway-schema": "node scripts/check-gateway-schema.mjs",
+    "gen:availability": "node scripts/gen-availability.mjs",
+    "check:availability": "node scripts/check-availability-schema.mjs",
+    "check:function-budget": "node scripts/check-function-budget.mjs",
+    "check:build": "node scripts/check-build.mjs",
+    "check:git-hygiene": "node scripts/check-git-hygiene.mjs",
+    "check:any": "node scripts/check-any.mjs",
+    "check:python-static": "node scripts/check-python-static.mjs",
+    "prepack": "npm run build",
+    "test": "vitest run",
+    "test:unit": "node scripts/test.mjs unit",
+    "test:integration": "node scripts/test.mjs integration",
+    "test:contract": "node scripts/test.mjs contract",
+    "test:python": "node scripts/test.mjs python",
+    "test:watch": "vitest",
+    "build:host": "node scripts/build.mjs host",
+    "build:runtime": "node scripts/build.mjs runtime",
+    "typecheck:runtime": "node scripts/typecheck.mjs -p tsconfig.runtime.json",
+    "test:parity": "node scripts/check-parity.mjs",
+    "smoke:install": "node scripts/install-smoke.mjs",
+    "test:e2e": "node scripts/test.mjs e2e",
+    "test:e2e:win-helper": "node tests/e2e/win_hidden_desktop.mjs",
+    "test:e2e:win-provider": "node tests/e2e/win_hidden_desktop_provider.mjs",
+    "test:e2e:vgui": "node tests/e2e/virtual_gui_session.mjs",
+    "test:e2e:win-ga": "node tests/e2e/windows_ga_v0.mjs",
+    "test:e2e:linux-see": "node tests/e2e/linux_preview_see.mjs",
+    "test:e2e:gui": "node scripts/test.mjs e2e:gui",
+    "typecheck:extension": "pyright -p pyrightconfig.extension.json",
+    "test:extension-unit": "node scripts/test.mjs extension-unit",
+    "check:no-shims": "node scripts/check-no-shims.mjs",
+    "check:runtime-layout": "node scripts/check-runtime-layout.mjs",
+    "check:import-boundaries": "node scripts/check-import-boundaries.mjs",
+    "check:doc-paths": "node scripts/check-doc-paths.mjs",
+    "check:finalization": "npm run check:function-budget && npm run check:no-shims && npm run check:runtime-layout && npm run check:import-boundaries && npm run check:doc-paths && npm run check:gateway-schema && npm run check:availability && npm run typecheck:scripts"
+  }
+}

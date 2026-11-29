@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "tool": "check-doc-paths",
+  "generatedAt": "2026-11-29T13:10:54.250Z",
+  "docs": [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "MIGRATIONS.md",
+    "README.md",
+    "SECURITY.md",
+    "docs/EEVEE-工作要点.md",
+    "docs/architecture.md",
+    "docs/zh/CONTRIBUTING.md",
+    "docs/zh/README.md",
+    "docs/zh/SECURITY.md",
+    "docs/假设驱动建模-cookbook.md",
+    "docs/宿主集成-接口契约.md",
+    "docs/操作教程.md",
+    "docs/证据分级与读图纪律.md",
+    "docs/部署SOP.md",
+    "docs/配置参考.md"
+  ],
+  "inbound": {
+    "AGENTS.md": 4,
+    "CONTRIBUTING.md": 3,
+    "MIGRATIONS.md": 8,
+    "README.md": 4,
+    "SECURITY.md": 3,
+    "docs/EEVEE-工作要点.md": 1,
+    "docs/architecture.md": 5,
+    "docs/zh/CONTRIBUTING.md": 3,
+    "docs/zh/README.md": 7,
+    "docs/zh/SECURITY.md": 3,
+    "docs/假设驱动建模-cookbook.md": 1,
+    "docs/宿主集成-接口契约.md": 5,
+    "docs/操作教程.md": 3,
+    "docs/证据分级与读图纪律.md": 2,
+    "docs/部署SOP.md": 4,
+    "docs/配置参考.md": 6
+  },
+  "orphanDocs": [],
+  "missingRefs": []
+}
