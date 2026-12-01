@@ -1,6 +1,6 @@
 {
   "name": "@omp-desktop/plugin-agent-speed",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "private": true,
   "type": "module",
   "files": ["dist", "src", "!src/**/*.test.*"],

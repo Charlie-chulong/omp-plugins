@@ -15,7 +15,7 @@ Optional folder-installed plugins and source examples for [OMP Desktop](https://
 
 ## Build in a Desktop checkout
 
-Desktop pins this repository as its root `plugins/` Git submodule and includes its packages in npm workspaces. Desktop UI plugins use the shared SDK in `packages/plugin`, not a second copy. Keep their exact `@omp-desktop/plugin` peer versions aligned with that package (currently `0.7.5`), and update Desktop's root `package-lock.json` when plugin workspaces or their dependencies change.
+Desktop pins this repository as its root `plugins/` Git submodule and includes its packages in npm workspaces. Desktop UI plugins use the shared SDK in `packages/plugin`, not a second copy. Keep their exact `@omp-desktop/plugin` peer versions aligned with that package (currently `0.7.6`), and update Desktop's root `package-lock.json` when plugin workspaces or their dependencies change.
 
 From the Desktop checkout root:
 
