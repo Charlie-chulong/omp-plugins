@@ -11,6 +11,7 @@ Optional folder-installed plugins and source examples for [OMP Desktop](https://
 - [vibe-learning/](vibe-learning/README.md): Pick a local Desktop project, then learn with illustrated answers and teach-back using the built-in OMP agent.
 - [blender/](blender/README.md): native OMP session tools for Blender viewport capture, modeling, selection handoff, and headless jobs.
 - [ask-notifier/](ask-notifier/README.md): optional Windows QQ reminders for questions, plan reviews, and other decisions awaiting your input, with phone, Pad, or both-device delivery.
+- [windows-chat-share/](windows-chat-share/README.md): add ZIPs received through Windows sharing to the selected OMP conversation draft.
 - `examples/`: Catppuccin, Linear attachments, and the local counter plugin.
 
 ## Build in a Desktop checkout
@@ -38,6 +39,19 @@ Plugin callbacks access the host through `context.omp`; React surfaces use `useO
 Blender is an OMP **session** extension (`omp.extensions`), not a Desktop UI or native-main plugin (`ompDesktop`). Build it from this checkout with `npm run build -w omp-blender-plugin`, then install the local `plugins/blender` directory through OMP's native plugin manager. See the [Blender install and upgrade guide](blender/docs/zh/README.md) for the companion Blender extension.
 
 Commit and push changes here before updating Desktop's submodule pointer. Generated `dist/` and `node_modules/` directories stay out of this repository.
+
+## Windows chat-share receiver qualification
+
+`windows-chat-share/windows/` builds the standalone x64 receiver, displayed as **OMP** in the Windows Share Sheet. It saves one explicitly shared ZIP of up to 50 MiB to the test profile, without extracting it or sending a message. Install the [companion OMP plugin](windows-chat-share/README.md) to select that ZIP from a conversation's attachment picker.
+
+From a Visual Studio 2022 x64 Native Tools prompt with the Windows SDK, build both the executable and its external-location MSIX with an approved code-signing certificate in `CurrentUser\My`. The script only publishes its output after verifying both signatures. Use a fresh or empty directory:
+
+```powershell
+powershell.exe -NoProfile -File plugins/windows-chat-share/windows/build.ps1 `
+  -OutputDirectory $ReceiverDir -SigningThumbprint $SigningThumbprint -PluginVersion 0.1.0
+```
+
+Qualify the receiver only in a disposable Windows VM or dedicated Windows test user. `$ReceiverDir` is `<test profile>\desktop-plugins\data\windows-chat-share\native\receiver`. Follow [Microsoft's external-location registration instructions](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps). For a manual test, `enabled.txt` in the receiver directory contains two UTF-8 lines: the absolute path to the isolated OMP executable and the absolute path of its test profile. Share a synthetic ZIP from Explorer first, then share a synthetic conversation from the exact WeChat version under test. WeChat qualifies only if the menu shows **OMP** and the receive directory contains the ZIP with the expected test content. Remove the test registration when finished.
 
 ## License
 
