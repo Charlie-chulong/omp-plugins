@@ -11,11 +11,32 @@ These are plugin-specific acceptance requirements and historical qualification r
 - Remote connections, project switching, and phone pairing must not transmit local wallpaper resources, paths, selections, or playback authorization. Remote bundles still require local trust. Reject calls with the wrong frame, epoch, activation, or installation.
 - Qualify actual macOS, Windows, and Linux packaged runtimes and record supported behavior. Known mini-electron input/media limits remain version-specific failures until verified; changed filenames, guessed versions, or mock bridges do not establish a fix.
 
-Plugin consumer regressions: [controller](../src/controller.test.ts) and [URL source parsing](../src/source.test.ts). Generic media routing, authorization, and native-dialog contracts remain in the [host plugin design](https://github.com/iris-cat-dev/omp/blob/main/docs/desktop-plugin-system-design.md) and [native runtime contracts](https://github.com/iris-cat-dev/omp/blob/main/docs/packaging.md#native-runtime-contracts).
+Plugin consumer regressions: [controller](../src/controller.test.ts), [URL source parsing](../src/source.test.ts), and [candidate-grid behavior](../src/wallpaper-candidate-grid.test.tsx). Generic media routing, authorization, and native-dialog contracts remain in the [host plugin design](https://github.com/iris-cat-dev/omp/blob/main/docs/desktop-plugin-system-design.md) and [native runtime contracts](https://github.com/iris-cat-dev/omp/blob/main/docs/packaging.md#native-runtime-contracts).
 
 ## Version-specific Windows limitation
 
 The last verified Windows mini-electron 0.1.28 package lacked the media-player factory. Valid MP4 and WebM files failed with “error creating media player” even over HTTP; a filename or codec change cannot implement the missing player. Images remained usable. The same runtime's protocol adapter buffered each response before delivery, so it did not provide end-to-end media streaming. Newer Windows runtime/video support requires actual Windows artifact verification; the historical macOS records below do not qualify it.
+
+The Windows 0.1.48 artifact also failed an independently validated 160×90, 0.6-second VP9 WebM clip with `MEDIA_ELEMENT_ERROR: Player load failure: error creating media player`. This check covers that WebM sample, not MP4 or every codec on 0.1.48. Video-engine support is a separate runtime capability; the candidate-grid fixes below do not implement it.
+
+## Candidate-grid repair verification — 2026-12-09
+
+The repaired plugin passed these user-visible cases in an owned hidden window using a byte-identical copy of Windows mini-electron 0.1.48 and the installed Desktop 0.7.8 native media modules:
+
+| Scenario | Observed result |
+| --- | --- |
+| Replace an undecodable PNG at the same path, then apply its card | Background and thumbnail decode successfully without scrolling, adding another file, or reopening Settings. |
+| Hold Space in Manage | The first keydown selects the card; repeat does not deselect it. Repeated arrow keys still move focus. |
+| Scroll the focused card out, then press Enter or Space on the grid | The selected wallpaper stays unchanged. An arrow key restores real card focus, after which Enter applies that card. |
+| Keep a failed file selected, switch to None, restore it, and switch back to File | The candidate ID stays unchanged; both background and thumbnail recover. |
+| Scroll one row after previews finish | Newly entering cards decode through the new lease; an overlapping card keeps its existing decoded Blob URL. |
+
+The controller/source suites and the final five-case grid suite passed, covering 30 distinct regression cases. Strict declaration and ESM/CJS builds passed using the existing source-workspace SDK 0.7.6 declarations; the actual native integration exercised the installed 0.7.8 runtime modules. The production install omits those SDK declaration files, so this is not a claim of a separate 0.7.8 declaration build.
+
+The native component smoke passed 12 baseline scenarios, also covering PNG add/apply, A→B→A, opacity 0/1, missing-file restoration, corrupt-image recovery, active-record removal without deleting the source, and page-reload persistence. Two targeted native scenarios then passed for None→File restoration and overlap reuse after the preview refinements. Console exceptions and renderer exits were absent.
+
+File-picker results, installation authorization, configuration storage, theme/plugin registration, and the fixture window registry were controlled boundaries. Wallpaper components, thumbnail decoding, background rendering, native lease handling, and protocol responses were real. Actions were scripted DOM events in a hidden window: this does not qualify physical input, full installed-application startup, or the separate native popup-crash repair. The installed application and its wallpaper library were not modified.
+
 
 ## 历史 GUI 与 Native 验收证据
 

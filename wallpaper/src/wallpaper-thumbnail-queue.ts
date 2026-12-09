@@ -52,7 +52,8 @@ class ThumbnailQueue {
         task.controller.abort();
         if (task.url) URL.revokeObjectURL(task.url);
         task.url = null;
-        this.tasks = this.tasks.filter((entry) => entry !== task);
+        const index = this.tasks.indexOf(task);
+        if (index >= 0) this.tasks.splice(index, 1);
       },
     };
   }

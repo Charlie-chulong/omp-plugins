@@ -24,11 +24,23 @@ import {
 } from "./wallpaper-thumbnail-queue";
 
 interface PreviewEntry {
-  handle: WallpaperThumbnailHandle | null;
+  pending: WallpaperThumbnailHandle | null;
+  displayed: WallpaperThumbnailHandle | null;
   result: WallpaperThumbnailResult | null;
+  needsRefresh: boolean;
 }
 
-function useWindowThumbnails(ids: readonly string[], visible: ReadonlySet<string>) {
+const FAILED_PREVIEW: WallpaperThumbnailResult = { url: null, failed: true };
+
+function previewPriority(visible: boolean, entry: PreviewEntry): number {
+  return (visible ? 0 : 2) + (entry.displayed ? 1 : 0);
+}
+
+function useWindowThumbnails(
+  ids: readonly string[],
+  visible: ReadonlySet<string>,
+  refresh: { candidateId: string } | null,
+) {
   const { controller, client } = useWallpaperViewContext();
   const [state] = useState(() => ({
     entries: new Map<string, PreviewEntry>(),
@@ -40,6 +52,7 @@ function useWindowThumbnails(ids: readonly string[], visible: ReadonlySet<string
     () => new Map(),
   );
   const published = useRef(results);
+  const handledRefresh = useRef(refresh);
   const signature = JSON.stringify(ids);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
@@ -51,7 +64,10 @@ function useWindowThumbnails(ids: readonly string[], visible: ReadonlySet<string
       state.generation++;
       state.lease?.release();
       state.lease = null;
-      for (const entry of state.entries.values()) entry.handle?.release();
+      for (const entry of state.entries.values()) {
+        entry.pending?.release();
+        entry.displayed?.release();
+      }
       state.entries.clear();
     };
   }, [state]);
@@ -78,62 +94,96 @@ function useWindowThumbnails(ids: readonly string[], visible: ReadonlySet<string
       published.current = next;
       setResults(next);
     };
+    // Each native acquisition revokes the preceding preview URLs and returns
+    // new ones, even for overlapping IDs. Cancel unfinished captures, but
+    // completed blobs are independent of their native leases.
     for (const [id, entry] of state.entries) {
+      entry.pending?.release();
+      entry.pending = null;
       if (!wanted.has(id)) {
-        entry.handle?.release();
+        entry.displayed?.release();
         state.entries.delete(id);
       }
     }
     for (const id of windowIds) {
-      if (!state.entries.has(id)) state.entries.set(id, { handle: null, result: null });
+      if (!state.entries.has(id)) {
+        state.entries.set(id, { pending: null, displayed: null, result: null, needsRefresh: false });
+      }
+    }
+    if (refresh !== handledRefresh.current) {
+      handledRefresh.current = refresh;
+      // Keep the target marked until a result, even if scrolling supersedes this lease.
+      const entry = refresh && state.entries.get(refresh.candidateId);
+      if (entry) entry.needsRefresh = true;
     }
     publishResults();
     const lease = controller.acquirePreviews(windowIds, client);
     const previousLease = state.lease;
     state.lease = lease;
     previousLease?.release();
-    const publishFailure = (id: string) => {
-      const entry = state.entries.get(id);
-      if (!entry || entry.handle || entry.result) return;
-      entry.result = { url: null, failed: true };
+    const isCurrent = () => state.mounted && state.generation === currentGeneration;
+    const publishFailure = (entry: PreviewEntry) => {
+      entry.displayed?.release();
+      entry.displayed = null;
+      entry.needsRefresh = false;
+      entry.result = FAILED_PREVIEW;
     };
     const load = async () => {
+      let acquired: Awaited<typeof lease.result>;
       try {
-        const { media, rejected } = await lease.result;
-        if (!state.mounted || state.generation !== currentGeneration) return;
-        for (const rejectedItem of rejected) publishFailure(rejectedItem.candidateId);
-        for (const descriptor of media) {
-          const entry = state.entries.get(descriptor.candidateId);
-          if (!entry || entry.handle || entry.result) continue;
-          entry.handle = enqueueWallpaperThumbnail(
-            document,
-            descriptor,
-            visibleRef.current.has(descriptor.candidateId) ? 0 : 1,
-            (result) => {
-              if (!state.mounted || state.entries.get(descriptor.candidateId) !== entry) return;
-              entry.result = result;
-              publishResults();
-            },
-          );
-        }
-        publishResults();
+        acquired = await lease.result;
       } catch {
-        if (!state.mounted || state.generation !== currentGeneration) return;
-        for (const id of windowIds) publishFailure(id);
+        if (!isCurrent()) return;
+        for (const entry of state.entries.values()) publishFailure(entry);
         publishResults();
+        return;
       }
+      if (!isCurrent()) return;
+      for (const { candidateId } of acquired.rejected) {
+        const entry = state.entries.get(candidateId);
+        if (entry) publishFailure(entry);
+      }
+      for (const descriptor of acquired.media) {
+        const id = descriptor.candidateId;
+        const entry = state.entries.get(id);
+        if (!entry || (entry.displayed && !entry.needsRefresh)) continue;
+        const handle = enqueueWallpaperThumbnail(
+          document,
+          descriptor,
+          previewPriority(visibleRef.current.has(id), entry),
+          (result) => {
+            if (!isCurrent() || entry.pending !== handle) return;
+            entry.pending = null;
+            if (result.failed) {
+              handle.release();
+              publishFailure(entry);
+            } else {
+              entry.needsRefresh = false;
+              entry.displayed?.release();
+              entry.displayed = handle;
+              entry.result = result;
+            }
+            publishResults();
+          },
+        );
+        entry.pending = handle;
+      }
+      publishResults();
     };
     void load();
-  }, [signature, state, controller, client]);
+  }, [signature, refresh, state, controller, client]);
 
   useEffect(() => {
-    for (const [id, entry] of state.entries) entry.handle?.setPriority(visible.has(id) ? 0 : 1);
+    for (const [id, entry] of state.entries) {
+      entry.pending?.setPriority(previewPriority(visible.has(id), entry));
+    }
   }, [visible, state]);
   return results;
 }
 
 export interface WallpaperCandidateGridHandle {
   focusNearest: (index: number) => void;
+  refreshPreview: (candidateId: string) => void;
 }
 
 interface Props {
@@ -268,7 +318,8 @@ function WallpaperCandidateGridBase({
       if (row.end > scrollTop && row.start < scrollTop + height) visibleIds.add(item.candidateId);
     }
   }
-  const previews = useWindowThumbnails(windowIds, visibleIds);
+  const [previewRefresh, setPreviewRefresh] = useState<{ candidateId: string } | null>(null);
+  const previews = useWindowThumbnails(windowIds, visibleIds, previewRefresh);
   const firstVisibleId = visibleIds.values().next().value as string | undefined;
   const tabId = focusId && windowIds.includes(focusId) ? focusId : firstVisibleId;
   const windowMembers = useRef<ReadonlySet<string>>(new Set());
@@ -381,7 +432,12 @@ function WallpaperCandidateGridBase({
     },
     [items, layout.columns, onEmptyFocus, virtualizer],
   );
-  useImperativeHandle(gridRef, () => ({ focusNearest: focusIndex }), [focusIndex]);
+  useImperativeHandle(gridRef, () => ({
+    focusNearest: focusIndex,
+    refreshPreview: (candidateId) => {
+      if (windowMembers.current.has(candidateId)) setPreviewRefresh({ candidateId });
+    },
+  }), [focusIndex]);
 
   useLayoutEffect(() => {
     const id = pendingFocus.current;
@@ -407,9 +463,20 @@ function WallpaperCandidateGridBase({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       if (disabled) return;
-      const ownedId = (event.target as HTMLElement).closest<HTMLButtonElement>(
-        "button[data-candidate-id]",
-      )?.dataset.candidateId;
+      const button = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>("button[data-candidate-id]")
+        : null;
+      const id = button?.dataset.candidateId;
+      const ownedId = id && nodes.current.get(id) === button ? id : undefined;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        // The grid can own focus while a card is unmounted. Its navigation
+        // anchor is not an activation target.
+        if (!event.repeat && ownedId && event.currentTarget.ownerDocument.activeElement === button) {
+          onActivate(ownedId);
+        }
+        return;
+      }
       const index = Math.max(
         0,
         items.findIndex((item) => item.candidateId === (ownedId ?? firstVisibleId)),
@@ -434,11 +501,6 @@ function WallpaperCandidateGridBase({
         case "End":
           target = items.length - 1;
           break;
-        case "Enter":
-        case " ":
-          event.preventDefault();
-          if (items[index]) onActivate(items[index].candidateId);
-          return;
         default:
           return;
       }
