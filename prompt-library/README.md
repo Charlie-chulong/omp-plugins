@@ -1,41 +1,43 @@
-# 提示词库
+# Prompt Library
 
-适用于 **omp-desktop 0.7.8** 的本机插件。把常用提示词存成卡片，按分类和标签找出来；复制到剪贴板，或把完整正文挂成聊天附件。第一次打开会看到 3 条中文示例，可以编辑或删掉，删光后不会再补回来。
+简体中文：[README.zh-CN.md](./README.zh-CN.md)
 
-## 1. 从文件夹安装
+A local plugin for **omp-desktop 0.7.8**. Save frequently used prompts as cards, organize and find them by category and tags, copy them to the clipboard, or attach the full body to a chat message. On first launch, 3 Chinese starter prompts are included—you can edit or delete them, and deleting all of them will not restore them.
 
-需要 Node.js 22.5 或更新版本。在本目录运行以下命令，不需要 omp-desktop 源码仓库：
+## 1. Install from Folder
+
+Requires Node.js 22.5 or newer. Run the following commands in this directory—an `omp-desktop` source checkout is not required:
 
 ```sh
 npm install
 npm run build
 ```
 
-1. 在 omp-desktop 打开 **插件 → 添加插件 → 从文件夹安装**。如果有目标选择，选 **本机 Desktop**。
-2. 点 **选择文件夹**，选中含 `package.json` 的 **`prompt-library`** 文件夹，不要选它下面的 `dist`。识别结果应为 `prompt-library` 和 **Desktop 插件 · 安装到本机**。
-3. 点 **安装 → 信任并安装**，然后回到已安装列表，打开 **启用 prompt-library**。保持默认安装 ID，停用或重装时会继续使用同一份库。
+1. In omp-desktop, open **Plugins → Add Plugin → Install from Folder**. If prompted to choose a target, select **Local Desktop**.
+2. Click **Choose Folder** and select the **`prompt-library`** folder containing `package.json` (do not select the `dist` subfolder). It should be detected as `prompt-library` and **Desktop Plugin · Install Locally**.
+3. Click **Install → Trust & Install**, then return to the installed list and turn on **Enable prompt-library**. Keep the default install ID so disabling or reinstalling continues to use the same library.
 
-## 2. 选择用法
+## 2. Usage
 
-| 你想做什么 | 从哪里打开 |
+| What you want to do | Where to open it |
 | --- | --- |
-| 管理提示词、分类和标签，导入或备份 | 左侧栏 **提示词库**，或在命令中心搜 **打开提示词库**。 |
-| 聊天时边找边用 | 工作区或标签页菜单、或该工作区的命令中心，选 **打开提示词速查面板**。0.7.8 会在当前工作区打开或切到速查标签；想并排看，先在命令中心选 **向右拆分窗格**。在右窗格打开速查，或选中已打开的速查标签，再执行 **向右移动标签**。 |
-| 把长提示词作为附件发送 | 在聊天输入框点 **+ → 提示词库**，搜索并选中一条。附件保存选中时的完整原文，之后编辑提示词不会改动已挂上的附件。 |
-| 复制模板 | 正文含 `{{主题}}` 等变量时，点 **填空并复制**，填写后确认；也可直接复制原文。只在复制成功后增加使用次数。 |
+| Manage prompts, categories, and tags; import or back up | Click **提示词库 (Prompt Library)** in the left sidebar, or search **打开提示词库 (Open Prompt Library)** in the Command Center. |
+| Search and use prompts while chatting | From the workspace/tab menu or that workspace's Command Center, choose **打开提示词速查面板 (Open Prompt Quick Panel)**. In 0.7.8, this opens or focuses the quick-panel tab in the current workspace. To view side by side, run **Split Pane Right** in the Command Center first, then open the quick panel in the right pane—or focus the existing quick-panel tab and run **Move Tab Right**. |
+| Send a long prompt as an attachment | In the chat composer, click **+ → 提示词库 (Prompt Library)**, search, and select an item. The attachment snapshots the full text at selection time; later edits to the prompt will not alter already-attached items. |
+| Copy a template | When the body contains placeholders like `{{主题}}`, click **填空并复制 (Fill & Copy)**, fill in the values, and confirm; or copy the raw text directly. Usage count only increments after a successful copy. |
 
-「最近常用」只列出用过的条目，按最近使用排序。分类删除后，里面的提示词转到「未分类」。整页和速查共用同一个本机库，换聊天主机不会换库。
+**最近常用 (Recently Used)** lists only prompts that have been used, ordered by most recently used. Deleting a category moves its prompts to **未分类 (Uncategorized)**. The full page and the quick panel share the same local library across different chat hosts.
 
-在插件里保存或导入后，整页和速查会立即同步；聊天附件打开或搜索时读取最新原文，已挂上去的附件仍保持选中时的内容。如果从外部工具补入了资料，重新打开整页／速查，或切回 omp-desktop 窗口就会重新读取。只有读取失败时才显示「重新读取」按钮。
+Saving or importing inside the plugin syncs the full page and quick panel immediately. Opening or searching composer attachments reads the latest prompt body, while already-attached items keep their snapshot content. If you edit the library file externally, reopening the full page/quick panel or switching focus back to the omp-desktop window reloads it automatically. The **重新读取 (Reload)** button is only shown when loading fails.
 
-## 3. 备份和恢复
+## 3. Backup and Restore
 
-- **JSON**：整库导出，保留分类、标签、收藏、来源／备注、使用记录和文件格式版本。导入可以选文件或粘贴，合并时可跳过同 ID，或给重复条目分配新 ID。
-- **Markdown**：可导出一条或整个库。导出的元数据藏在 HTML 注释里，阅读时正文不受影响。导入也接受带 YAML frontmatter 的 Markdown、按二级标题分段的 Markdown，或直接粘贴一段当作提示词。
-- **存放位置**：omp-desktop 的本机配置目录下，`desktop-plugins/data/prompt-library/files/prompts.json`。Windows 安装版默认配置目录是 `%APPDATA%\OMP Desktop mini-electron`，自定义配置目录以本机设置为准。停用、普通移除或同 ID 重装保留此文件；**清除此插件数据**会删除它。
-- **读不到库时**：先点 **导出原始文件**留底。停用插件，再修复 `prompts.json`，或用之前导出的完整 JSON 替换原文件，然后启用并重新读取。读取失败时插件会保留原文件，不会写入空库。备份含完整正文，请像保存原始资料一样保管。
+- **JSON**: Exports the entire library, preserving categories, tags, favorites, source/notes, usage history, and file format version. Imports support choosing a file or pasting text, with merge options to skip matching IDs or assign new IDs to duplicates.
+- **Markdown**: Exports a single prompt or the entire library. Exported metadata is stored in HTML comments so the readable body stays clean. Imports also accept Markdown with YAML frontmatter, Markdown split by `##` headings, or a pasted block of text as a single prompt.
+- **Storage location**: Inside omp-desktop's local config directory at `desktop-plugins/data/prompt-library/files/prompts.json`. On installed Windows builds, the default config directory is `%APPDATA%\OMP Desktop mini-electron` (or your custom local config directory). Disabling, normal removal, or reinstalling with the same ID preserves this file; **Clear Plugin Data** deletes it.
+- **If the library fails to load**: Click **导出原始文件 (Export Raw File)** first to keep a copy. Disable the plugin, then repair `prompts.json` or replace it with a previously exported full JSON backup, and re-enable and reload. On read failure, the plugin keeps the original file intact and will not overwrite it with an empty library. Backups contain full prompt bodies—store them with the same care as your original data.
 
-## 4. 开发核验
+## 4. Development & Verification
 
 ```sh
 npm run build
@@ -43,4 +45,4 @@ npm test
 npm run verify:desktop
 ```
 
-测试和安装版核验使用真正的 0.7.8 插件 SDK。Windows 默认查找 `%LOCALAPPDATA%\Programs\OMP Desktop\resources\app`；若装在别处，将 `OMP_DESKTOP_APP_DIR` 指向实际的 `resources/app` 目录。核验使用临时数据，不安装插件，也不写入个人提示词库。
+Tests and installed-app verification run against the real 0.7.8 plugin SDK. On Windows, verification looks for `%LOCALAPPDATA%\Programs\OMP Desktop\resources\app` by default; if installed elsewhere, set `OMP_DESKTOP_APP_DIR` to the actual `resources/app` directory. Verification uses temporary data, does not install the plugin, and does not write to your personal prompt library.
