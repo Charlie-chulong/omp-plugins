@@ -23,7 +23,7 @@ npm run build
 | --- | --- |
 | Manage prompts, categories, and tags; import or back up | Click **提示词库 (Prompt Library)** in the left sidebar, or search **打开提示词库 (Open Prompt Library)** in the Command Center. |
 | Search and use prompts while chatting | From the workspace/tab menu or that workspace's Command Center, choose **打开提示词速查面板 (Open Prompt Quick Panel)**. In 0.7.8, this opens or focuses the quick-panel tab in the current workspace. To view side by side, run **Split Pane Right** in the Command Center first, then open the quick panel in the right pane—or focus the existing quick-panel tab and run **Move Tab Right**. |
-| Send a long prompt as an attachment | In the chat composer, click **+ → 提示词库 (Prompt Library)**, search, and select an item. The attachment snapshots the full text at selection time; later edits to the prompt will not alter already-attached items. |
+| Send a long prompt as an attachment | In the chat composer, click **+ → 提示词库 (Prompt Library)**, search, and select an item. Tags and source notes are optional. The attachment snapshots the full text at selection time; later edits to the prompt will not alter already-attached items. |
 | Copy a template | When the body contains placeholders like `{{主题}}`, click **填空并复制 (Fill & Copy)**, fill in the values, and confirm; or copy the raw text directly. Usage count only increments after a successful copy. |
 
 **最近常用 (Recently Used)** lists only prompts that have been used, ordered by most recently used. Deleting a category moves its prompts to **未分类 (Uncategorized)**. The full page and the quick panel share the same local library across different chat hosts.

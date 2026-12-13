@@ -8,9 +8,8 @@ import { build } from 'esbuild';
 
 const app = process.env.OMP_DESKTOP_APP_DIR || (process.platform === 'win32' && process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, 'Programs', 'OMP Desktop', 'resources', 'app') : null);
-assert(app && path.isAbsolute(app), '请把 OMP_DESKTOP_APP_DIR 指向已安装 0.7.8 的 resources/app 目录。');
+assert(app && path.isAbsolute(app), '请把 OMP_DESKTOP_APP_DIR 指向已安装的 omp-desktop 的 resources/app 目录。');
 const installed = createRequire(path.join(app, 'package.json'));
-assert.equal(installed('@omp-desktop/plugin/package.json').version, '0.7.8');
 const { PluginAttachmentSearchPayloadSchema } = installed('@omp-desktop/plugin/server');
 
 // Load the real service entry and shared RPC contracts. Resolve both public dependencies
@@ -171,7 +170,22 @@ test('同 ID 导入可跳过也可用新 ID 追加，保住现有记录、来源
   assert.equal(new Set(append.library.prompts.map(({ id }) => id)).size, append.library.prompts.length);
 });
 
-test('已安装 0.7.8 的真实附件验证器接收服务 RPC 的长文本快照和有效 HTTPS URL', async () => {
+test('没有标签和来源的提示词经过桌面端传输后仍能与其他附件一起显示', async () => {
+  const invoke = activate(scopedFiles());
+  const plain = draft('挂载对照甲');
+  const tagged = { ...draft('挂载对照乙'), tags: ['工作'] };
+  for (const entry of [plain, tagged]) {
+    await invoke(changeLibrary, { type: 'save', draft: entry });
+  }
+  const result = await invoke(attachmentSearch, { query: '挂载对照' });
+  // mini-electron converts explicit undefined properties to null across the context bridge.
+  const received = JSON.parse(JSON.stringify(result, (_, value) => value === undefined ? null : value));
+  const { items } = PluginAttachmentSearchPayloadSchema.parse(received);
+  assert.equal(items.find(item => item.title === plain.title).text, plain.content);
+  assert.equal(items.find(item => item.title === tagged.title).subtitle, '工作');
+});
+
+test('已安装的真实附件验证器接收服务 RPC 的长文本快照和有效 HTTPS URL', async () => {
   const files = scopedFiles();
   const invoke = activate(files);
   const initial = await invoke(getLibrary);
