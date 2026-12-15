@@ -14,11 +14,13 @@ With Wallpaper enabled, the home screen hides decorative-motion controls and its
 
 The candidate grid is continuously scrollable and virtualized, not paginated or limited to 48 entries. Covers are static, including video covers. There is no rotation. Candidate IDs and their order are preserved.
 
-**Manage** selects/removes multiple records, including offscreen candidates, without deleting source files. Removing the active candidate restores theme background rather than choosing another. Re-adding the same file makes a new candidate and does not reactivate the old selection. Missing/undecodable files remain listed: restore and retry or remove the record.
+Arrow keys, Home, and End move keyboard focus. Enter or Space applies the focused card, or toggles it in **Manage**; holding either activation key acts only once, while held arrow keys continue navigating. If scrolling removes the focused card, Enter and Space do nothing until a card receives focus again.
+
+**Manage** selects/removes multiple records, including offscreen candidates, without deleting source files. Removing the active candidate restores theme background rather than choosing another. Re-adding the same file makes a new candidate and does not reactivate the old selection. Missing/undecodable files remain listed: restore and retry or remove the record. After restoring a file, select its card again or use **Retry** to refresh both playback and its cover without reopening Settings.
 
 Accepted file extensions: `jpg`, `jpeg`, `png`, `gif`, `webp`, `bmp`, `avif`, `mp4`, `m4v`, `webm`, `mov`, `ogv`. Playback depends on the runtime and codec; Desktop does not transcode. **URL** accepts HTTP(S) images/videos and detects type from pathname, including signed video URLs with query strings. Query strings and fragments are preserved.
 
-**Last verified Windows mini-electron 0.1.28 package:** its media-player factory is not implemented. Valid MP4 and WebM files fail with “error creating media player” even over HTTP; changing a filename or codec does not repair that missing player. Images remain usable. Newer Windows runtime and video-wallpaper support require actual Windows artifact verification. This is a version-specific historical result, not qualification of every newer runtime.
+**Windows runtime limits:** the verified mini-electron 0.1.28 package lacks a media-player factory; valid MP4 and WebM files fail with “error creating media player” even over HTTP. The 0.1.48 package also failed an independently validated VP9 WebM clip with that player-creation error, while PNG backgrounds worked. Changing a filename or codec cannot supply the missing player. These are version-specific results; newer runtime/video support still requires actual Windows artifact verification.
 
 ## Transparency and loading
 

@@ -63,11 +63,23 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
     setOperationError(null);
     try { await controller.patch(fields); return true; } catch (error) { fail(error); return false; }
   }, [controller, fail]);
+  const handleSourceChange = useCallback(async (source: WallpaperConfiguration["source"]) => {
+    if (!(await patch({ source })) || source !== "file") return;
+    const { candidateId } = controller.getSnapshot().configuration;
+    if (candidateId) grid.current?.refreshPreview(candidateId);
+  }, [patch, controller]);
   const handleApply = useCallback(async (candidateId: string) => {
     const retry = config.source === "file" && config.candidateId === candidateId;
     const applied = await patch({ source: "file", candidateId });
-    if (applied && retry) controller.retry();
+    if (applied) {
+      if (retry) controller.retry();
+      grid.current?.refreshPreview(candidateId);
+    }
   }, [config.source, config.candidateId, patch, controller]);
+  const retryWallpaper = useCallback(() => {
+    controller.retry();
+    if (config.source === "file" && config.candidateId) grid.current?.refreshPreview(config.candidateId);
+  }, [controller, config.source, config.candidateId]);
   const handleActivate = useCallback((id: string) => {
     if (busyRef.current) return;
     if (!managing) { void handleApply(id); return; }
@@ -119,7 +131,7 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
     {state.migrationStatus?.reason ? <p role="alert" style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.operationError", { message: state.migrationStatus.reason })}</p> : null}
     <div style={ROW_STYLE}>
       <label htmlFor="wallpaper-source">{t("settings.appearance.wallpaper.source.label")}</label>
-      <select id="wallpaper-source" value={config.source} style={INPUT_STYLE} disabled={state.loading} onChange={event => void patch({ source: event.currentTarget.value as WallpaperConfiguration["source"] })}>
+      <select id="wallpaper-source" value={config.source} style={INPUT_STYLE} disabled={state.loading} onChange={event => void handleSourceChange(event.currentTarget.value as WallpaperConfiguration["source"])}>
         {(["none", "file", "url"] as const).map(source => <option key={source} value={source}>{t(`settings.appearance.wallpaper.source.${source}`)}</option>)}
       </select>
     </div>
@@ -138,7 +150,7 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
         <span>{Math.round((draftOpacity ?? config.opacity) * 100)}%</span>
       </div>
     </div>
-    {installation.enabled && state.loadStatus === "error" ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.loadError")} {state.loadError}</p><button style={BUTTON_STYLE} onClick={controller.retry}>{t("settings.appearance.wallpaper.library.retry")}</button></div> : null}
+    {installation.enabled && state.loadStatus === "error" ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.loadError")} {state.loadError}</p><button style={BUTTON_STYLE} onClick={retryWallpaper}>{t("settings.appearance.wallpaper.library.retry")}</button></div> : null}
     {error && !confirming ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.operationError", { message: error })}</p>
       {state.error || state.migrationError ? <button style={BUTTON_STYLE} onClick={() => { setOperationError(null); void controller.reloadConfiguration(); void controller.reloadMigrationStatus(); }}>{t("settings.appearance.wallpaper.library.retry")}</button> : null}
     </div> : null}

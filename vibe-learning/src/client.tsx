@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { PluginClientContext, PluginSurfaceProps } from "@omp-desktop/plugin";
-import { buildPrompt, listProjects, parseBlocks, runLearningTurn, type Project } from "./agent.js";
+import { buildPrompt, listProjects, parseBlocks, runLearningTurn, type ModelChoice, type Project } from "./agent.js";
 import { LearningBlocks, learningBlockStyles } from "./blocks.js";
 import { archiveTopic, listHistory, openSource, openTopic, readAsset, saveAnswer, showVideo, type Answer, type Topic, type TopicSummary } from "./contracts.js";
-import { ModelPicker, type ModelChoice } from "./model-picker.js";
+import { ModelPicker } from "./model-picker.js";
 import { panelStyles } from "./styles.js";
 
 type LearningTopic = { topic: Topic; answers: Answer[]; directory: string; projectDirectory: string | null };
@@ -172,7 +172,7 @@ function LearningProject({ ctx, initial, onHome, model, onModelChange }: {
       const project = topic.projectId ? (await listProjects(omp, signal)).find((item) => item.id === topic.projectId) : undefined;
       if (topic.projectId && !project) throw new Error("这个项目已不在本机 Desktop 列表中。学习记录仍可查看；重新添加项目后再提问。");
       const text = await runLearningTurn(omp, {
-        directory: project?.directory ?? initial.directory, title: topic.title, modelId: model?.id ?? null,
+        directory: project?.directory ?? initial.directory, title: topic.title, model,
         prompt: buildPrompt(topic, answers, question, thread?.id ?? "", thread ? { mode: thread.mode, answer: thread.answer, quote: thread.quote } : undefined),
         signal, onPreview: (reply) => setPreview({ question, text: reply }),
       });

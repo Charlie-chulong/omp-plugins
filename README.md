@@ -10,13 +10,13 @@ Optional folder-installed plugins and source examples for [OMP Desktop](https://
 - [blueprint-canvas/](blueprint-canvas/README.md): Infinite Canvas workspace panel for runnable node graphs and image-fed agent turns.
 - [vibe-learning/](vibe-learning/README.md): Pick a local Desktop project, then learn with illustrated answers and teach-back using the built-in OMP agent.
 - [blender/](blender/README.md): native OMP session tools for Blender viewport capture, modeling, selection handoff, and headless jobs.
-- [ask-notifier/](ask-notifier/README.md): optional Windows QQ reminders for questions, plan reviews, and other decisions awaiting your input, with phone, Pad, or both-device delivery.
-- [windows-chat-share/](windows-chat-share/README.md): add ZIPs received through Windows sharing to the selected OMP conversation draft.
+- [QQ Ask Notifier](ask-notifier/README.md): optional Windows QQ reminders for questions, plan reviews, and other decisions awaiting your input, with phone, Pad, or both-device delivery.
+- [windows-chat-share/](windows-chat-share/README.md): optional Windows plugin that adds explicitly shared ZIPs to the selected OMP conversation draft.
 - `examples/`: Catppuccin, Linear attachments, and the local counter plugin.
 
 ## Build in a Desktop checkout
 
-Desktop pins this repository as its root `plugins/` Git submodule and includes its packages in npm workspaces. Desktop UI plugins use the shared SDK in `packages/plugin`, not a second copy. Keep their exact `@omp-desktop/plugin` peer versions aligned with that package (currently `0.7.8`), and update Desktop's root `package-lock.json` when plugin workspaces or their dependencies change.
+Desktop pins this repository as its root `plugins/` Git submodule and includes its packages in npm workspaces. Desktop UI plugins use the shared SDK in `packages/plugin`, not a second copy. Keep their exact `@omp-desktop/plugin` peer versions aligned with that package (currently `0.7.10`), and update Desktop's root `package-lock.json` when plugin workspaces or their dependencies change.
 
 From the Desktop checkout root:
 

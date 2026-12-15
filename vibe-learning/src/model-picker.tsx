@@ -1,12 +1,19 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { OmpProviderSnapshotResult } from "@omp-desktop/client";
 import type { PluginClientContext } from "@omp-desktop/plugin";
+import type { ModelChoice } from "./agent.js";
 
-export interface ModelChoice { id: string; label: string }
-type Model = NonNullable<OmpProviderSnapshotResult["entries"][number]["models"]>[number];
-type Catalog = { state: "idle" | "loading" } | { state: "error"; message: string } | { state: "ready"; models: Model[] };
+type CatalogModel = NonNullable<OmpProviderSnapshotResult["entries"][number]["models"]>[number];
+type Model = ModelChoice & { source: string; isDefault?: boolean };
+type CatalogIssue = { source: string; message: string };
+type Catalog = { state: "idle" | "loading" } | { state: "error"; message: string } | { state: "ready"; models: Model[]; issues: CatalogIssue[] };
 
-const providerLabel = (model: Model) => {
+const providers = [
+  { id: "omp", label: "OMP" },
+  { id: "antigravity", label: "Antigravity CLI (AGY)" },
+] as const;
+const modelKey = ({ provider, id }: ModelChoice) => `${provider}/${id}`;
+const ompSource = (model: CatalogModel) => {
   const name = model.metadata?.providerName;
   return typeof name === "string" && name.trim() ? name.trim() : model.id.split("/", 1)[0];
 };
@@ -32,14 +39,27 @@ export function ModelPicker({ ctx, directory, value, disabled, onChange }: {
     setCatalog({ state: "loading" });
     void (async () => {
       try {
-        const providers = ctx.omp.providers;
-        if (request > 1) await providers.refresh({ cwd: directory, providers: ["omp"] });
-        const result = await providers.waitForReady({ cwd: directory });
-        const entry = result.entries.find((provider) => provider.provider === "omp");
-        if (!entry?.enabled) throw new Error("本机 Desktop 没有启用 OMP 模型。");
-        if (entry.status !== "ready") throw new Error(entry.error ?? "本机 Desktop 模型目录不可用。");
-        const models = [...new Map((entry.models ?? []).filter((model) => model.isSelectable !== false).map((model) => [model.id, model])).values()];
-        if (current && !ctx.signal.aborted) setCatalog({ state: "ready", models });
+        const api = ctx.omp.providers;
+        if (request > 1) await api.refresh({ cwd: directory, providers: providers.map(({ id }) => id) });
+        const { entries } = await api.waitForReady({ cwd: directory });
+        const models = new Map<string, Model>();
+        const issues: CatalogIssue[] = [];
+        for (const { id, label } of providers) {
+          const entry = entries.find(({ provider }) => provider === id);
+          if (!entry?.enabled || entry.status !== "ready") {
+            if (entry?.enabled || id === "omp") issues.push({ source: label, message: entry?.error ?? "本机未启用或暂时无法读取此模型目录。" });
+            continue;
+          }
+          for (const candidate of entry.models ?? []) {
+            if (candidate.isSelectable === false) continue;
+            const model: Model = {
+              provider: id, id: candidate.id, label: candidate.label, aliases: candidate.aliases,
+              source: id === "omp" ? ompSource(candidate) : label, isDefault: candidate.isDefault,
+            };
+            if (!models.has(modelKey(model))) models.set(modelKey(model), model);
+          }
+        }
+        if (current && !ctx.signal.aborted) setCatalog({ state: "ready", models: [...models.values()], issues });
       } catch (error) {
         if (current && !ctx.signal.aborted) setCatalog({ state: "error", message: error instanceof Error ? error.message : String(error) });
       }
@@ -52,11 +72,12 @@ export function ModelPicker({ ctx, directory, value, disabled, onChange }: {
   }, [disabled]);
 
   const models = catalog.state === "ready" ? catalog.models : [];
-  const defaultModel = models.find((model) => model.isDefault);
+  const defaultModel = models.find((model) => model.provider === "omp" && model.isDefault);
   const label = value?.label ?? defaultModel?.label ?? "Desktop 默认模型";
   const needle = query.trim().toLowerCase();
-  const visible = needle ? models.filter((model) => `${model.label} ${model.id} ${providerLabel(model)}`.toLowerCase().includes(needle)) : models;
-  const selectedUnavailable = value && catalog.state === "ready" && !models.some(({ id }) => id === value.id);
+  const visible = needle ? models.filter((model) => `${model.label} ${model.id} ${model.source}`.toLowerCase().includes(needle)) : models;
+  const selectedKey = value && modelKey(value);
+  const selectedUnavailable = selectedKey && catalog.state === "ready" && !models.some((model) => modelKey(model) === selectedKey);
 
   function choose(model: ModelChoice | null) {
     onChange(model);
@@ -82,7 +103,7 @@ export function ModelPicker({ ctx, directory, value, disabled, onChange }: {
 
   return <div className="vl-model">
     <button className="vl-model-trigger" ref={trigger} type="button" popoverTarget={id} disabled={disabled || !directory} aria-haspopup="dialog"
-      aria-label={`选择模型：${label}`} title={value?.id ?? "使用本机 Desktop 的默认模型"}>
+      aria-label={`选择模型：${label}`} title={selectedKey ?? "使用本机 Desktop 的默认模型"}>
       <span>{label}</span>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg>
     </button>
@@ -109,11 +130,19 @@ export function ModelPicker({ ctx, directory, value, disabled, onChange }: {
         {catalog.state === "idle" || catalog.state === "loading" ? <div className="vl-model-message" role="status">正在读取模型…</div>
           : catalog.state === "error" ? <div className="vl-model-message" title={catalog.message}>无法读取模型列表。 <button type="button" onClick={() => setRequest((n) => n + 1)}>重试</button></div>
           : !visible.length ? <div className="vl-model-message" role="status">{needle ? "没有匹配的模型" : "本机 Desktop 未提供可选模型"}</div> : null}
+        {catalog.state === "ready" && catalog.issues.length > 0 && <div className="vl-model-message" role="status">
+          {catalog.issues.map(({ source, message }) => <div key={source} title={message}>{source} 模型暂不可用</div>)}
+          <button type="button" onClick={() => setRequest((n) => n + 1)}>重试</button>
+        </div>}
         {selectedUnavailable && !needle && <div className="vl-model-message" role="status">所选模型已不可用，请重新选择。</div>}
-        {visible.map((model) => <button type="button" className="vl-model-option" key={model.id} aria-pressed={value?.id === model.id}
-          title={model.id} onClick={() => choose({ id: model.id, label: model.label })}>
-          <span><strong>{model.label}</strong><small>{providerLabel(model)}</small></span>{value?.id === model.id && <span aria-hidden="true">✓</span>}
-        </button>)}
+        {visible.map((model) => {
+          const key = modelKey(model);
+          const selected = selectedKey === key;
+          return <button type="button" className="vl-model-option" key={key} aria-pressed={selected}
+            title={key} onClick={() => choose(model)}>
+            <span><strong>{model.label}</strong><small>{model.source}</small></span>{selected && <span aria-hidden="true">✓</span>}
+          </button>;
+        })}
       </div>
     </div>
   </div>;

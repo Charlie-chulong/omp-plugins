@@ -2,6 +2,13 @@ import type { OmpApi } from "@omp-desktop/client";
 import { blockSchema, type Answer, type Block, type Topic } from "./contracts.js";
 import { answerFormat } from "./answer-format.js";
 
+export interface ModelChoice {
+  provider: "omp" | "antigravity";
+  id: string;
+  label: string;
+  aliases?: readonly string[];
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -65,17 +72,23 @@ export function parseBlocks(text: string, live = false): Block[] {
 export async function runLearningTurn(omp: OmpApi, input: {
   directory: string;
   title: string;
-  modelId: string | null;
+  model: ModelChoice | null;
   prompt: string;
   signal: AbortSignal;
   onPreview: (text: string) => void;
 }): Promise<string> {
-  const { directory, title, modelId, prompt, signal, onPreview } = input;
+  const { directory, title, model, prompt, signal, onPreview } = input;
+  const provider = model?.provider ?? "omp";
+  const modeId = provider === "antigravity" ? "cli-permissions" : "ask";
   signal.throwIfAborted();
   const agent = await omp.agents.create({
     cwd: directory,
     title: `Vibe Learning · ${title}`,
-    config: { provider: modelId ? `omp/${modelId}` : "omp", modeId: "ask", featureValues: { workflow_mode: "chat" } },
+    config: {
+      provider: model ? `${provider}/${model.id}` : provider,
+      modeId,
+      ...(provider === "omp" ? { featureValues: { workflow_mode: "chat" } } : {}),
+    },
     notifyOnFinish: false,
     labels: { "vibe-learning": "1" },
   });
@@ -115,9 +128,13 @@ export async function runLearningTurn(omp: OmpApi, input: {
     });
     unsubscribe = observation.unsubscribe;
     signal.throwIfAborted();
-    if (observation.snapshot.currentModeId !== "ask") throw new Error("Desktop 未启用智能体的询问模式，问题未发送。");
-    if (modelId && observation.snapshot.model !== modelId) {
-      throw new Error(`Desktop 无法使用所选模型 ${modelId}，问题未发送。请重新选择模型。`);
+    const { provider: activeProvider, currentModeId, model: activeModel } = observation.snapshot;
+    if (activeProvider !== provider || currentModeId !== modeId) {
+      throw new Error("Desktop 未能按学习插件要求启动所选模型的权限模式，问题未发送。");
+    }
+    // AGY can report a model's concrete thinking variant instead of its catalog ID.
+    if (model && activeModel !== model.id && !(provider === "antigravity" && activeModel && model.aliases?.includes(activeModel))) {
+      throw new Error(`Desktop 无法使用所选模型 ${model.label}，问题未发送。请重新选择模型。`);
     }
     signal.addEventListener("abort", cancel, { once: true });
     submitted = true;
