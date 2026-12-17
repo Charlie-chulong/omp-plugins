@@ -2,6 +2,29 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_WALLPAPER_CONFIGURATION, parseRemoteWallpaperSource } from "./source.js";
 import { WallpaperConfigSchema } from "./builtin.js";
 
+describe("wallpaper storage configuration", () => {
+  it("hydrates an empty linked installation", () => {
+    expect(WallpaperConfigSchema.parse({})).toEqual(DEFAULT_WALLPAPER_CONFIGURATION);
+  });
+
+  it.each([
+    { opacity: 0 },
+    { candidateId: null, url: null },
+    { source: "file", candidateId: "0199ef80-5ff5-7000-8000-000000000001" },
+    { source: "url", url: "https://example.com/a.png" },
+  ])("fills only missing fields in %j", values => {
+    expect(WallpaperConfigSchema.parse(values)).toEqual({ ...DEFAULT_WALLPAPER_CONFIGURATION, ...values });
+  });
+
+  it.each([
+    { source: "broken" }, { candidateId: "not-a-uuid" }, { url: 42 },
+    { opacity: -0.1 }, { opacity: 1.1 }, { opacity: NaN },
+    { extra: 1 }, { enabled: true }, null, undefined, "none", 0, false, [],
+  ])("rejects invalid storage %j", values => {
+    expect(WallpaperConfigSchema.safeParse(values).success).toBe(false);
+  });
+});
+
 describe("wallpaper source", () => {
   it("classifies video by pathname while preserving URL query and fragment", () => {
     expect(parseRemoteWallpaperSource("https://cdn.example.com/live.MP4?token=abc#frame")).toEqual({

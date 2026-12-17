@@ -31,6 +31,8 @@ interface PreviewEntry {
 }
 
 const FAILED_PREVIEW: WallpaperThumbnailResult = { url: null, failed: true };
+const MIN_CARD_WIDTH = 136;
+const COVER_HEIGHT = 88;
 
 function previewPriority(visible: boolean, entry: PreviewEntry): number {
   return (visible ? 0 : 2) + (entry.displayed ? 1 : 0);
@@ -189,6 +191,7 @@ export interface WallpaperCandidateGridHandle {
 interface Props {
   items: readonly WallpaperCandidate[];
   currentId: string | null;
+  appliedId: string | null;
   managing: boolean;
   selectedIds: ReadonlySet<string>;
   disabled: boolean;
@@ -200,9 +203,8 @@ interface GridRowProps extends Props {
   row: VirtualItem;
   columns: number;
   stride: number;
-  textHeight: number;
+  gap: number;
   tabId: string | null | undefined;
-  appearance: WallpaperGridAppearance;
   previews: ReadonlyMap<string, WallpaperThumbnailResult>;
   refFor: (id: string) => (node: HTMLButtonElement | null) => void;
   onFocus: (id: string) => void;
@@ -212,14 +214,14 @@ function WallpaperCandidateRow({
   row,
   columns,
   stride,
-  textHeight,
+  gap,
   tabId,
-  appearance,
   previews,
   refFor,
   onFocus,
   items,
   currentId,
+  appliedId,
   managing,
   selectedIds,
   disabled,
@@ -232,10 +234,11 @@ function WallpaperCandidateRow({
       left: 0,
       height: stride,
       display: "grid",
-      gridTemplateColumns: `repeat(${columns}, 96px)`,
-      columnGap: appearance.gap,
+      width: "100%",
+      gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+      columnGap: gap,
     }),
-    [row.start, stride, columns, appearance.gap],
+    [row.start, stride, columns, gap],
   );
   const cells = items.slice(row.index * columns, (row.index + 1) * columns);
   return (
@@ -247,13 +250,12 @@ function WallpaperCandidateRow({
           index={row.index * columns + column}
           column={column}
           preview={previews.get(item.candidateId)}
-          applied={currentId === item.candidateId}
+          configured={currentId === item.candidateId}
+          applied={appliedId === item.candidateId}
           selected={selectedIds.has(item.candidateId)}
           managing={managing}
           disabled={disabled}
           tabbable={tabId === item.candidateId}
-          textHeight={textHeight}
-          appearance={appearance}
           buttonRef={refFor(item.candidateId)}
           onFocus={onFocus}
           onActivate={onActivate}
@@ -271,6 +273,7 @@ interface ThemedGridProps extends Props {
 function WallpaperCandidateGridBase({
   items,
   currentId,
+  appliedId,
   managing,
   selectedIds,
   disabled,
@@ -288,7 +291,7 @@ function WallpaperCandidateGridBase({
   const gap = appearance.gap;
   const [layout, setLayout] = useState({
     columns: 1,
-    stride: 104,
+    stride: COVER_HEIGHT + appearance.nameGap + 16 + gap,
     textHeight: 16,
   });
   const layoutRef = useRef(layout);
@@ -356,10 +359,10 @@ function WallpaperCandidateGridBase({
       const old = layoutRef.current;
       const columns = Math.max(
         1,
-        Math.min(6, Math.floor((element.clientWidth + gap) / (96 + gap))),
+        Math.min(6, Math.floor((element.clientWidth + gap) / (MIN_CARD_WIDTH + gap))),
       );
       const textHeight = Math.ceil(probe.current?.getBoundingClientRect().height ?? 16);
-      const stride = Math.max(96, 72 + appearance.nameGap + textHeight + gap);
+      const stride = COVER_HEIGHT + appearance.nameGap + textHeight + gap;
       if (columns === old.columns && stride === old.stride && textHeight === old.textHeight) return;
       const oldRow = Math.floor(element.scrollTop / old.stride);
       const item = itemsRef.current[oldRow * old.columns];
@@ -518,12 +521,17 @@ function WallpaperCandidateGridBase({
       overflowX: "hidden",
       scrollbarGutter: "stable",
       overscrollBehavior: "contain",
-      outlineColor: appearance.primary,
+      "--wp-cover-height": `${COVER_HEIGHT}px`,
+      "--wp-cover-radius": `${appearance.radius}px`,
+      "--wp-badge-radius": `${appearance.smallRadius}px`,
+      "--wp-name-gap": `${appearance.nameGap}px`,
+      "--wp-name-height": `${layout.textHeight}px`,
+      outlineColor: "var(--wp-accent)",
       fontFamily: appearance.fontFamily,
       fontSize: appearance.fontSize,
-      color: appearance.foreground,
+      color: "var(--wp-fg)",
     }),
-    [height, appearance],
+    [height, appearance, layout.textHeight],
   );
   const probeStyle = useMemo<CSSProperties>(
     () => ({
@@ -571,14 +579,14 @@ function WallpaperCandidateGridBase({
               row={row}
               columns={layout.columns}
               stride={layout.stride}
-              textHeight={layout.textHeight}
+              gap={gap}
               tabId={tabId}
-              appearance={appearance}
               previews={previews}
               refFor={refFor}
               onFocus={setFocusId}
               items={items}
               currentId={currentId}
+              appliedId={appliedId}
               managing={managing}
               selectedIds={selectedIds}
               disabled={disabled}

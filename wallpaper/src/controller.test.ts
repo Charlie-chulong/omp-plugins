@@ -7,8 +7,9 @@ import { DEFAULT_WALLPAPER_CONFIGURATION, type WallpaperConfiguration } from "./
 const candidateA = { candidateId: "0199ef80-5ff5-7000-8000-000000000001", directory: "C:/wallpapers", path: "C:/wallpapers/a.png", name: "a.png", kind: "image" as const };
 const candidateB = { ...candidateA, candidateId: "0199ef80-5ff5-7000-8000-000000000002", path: "C:/wallpapers/b.png", name: "b.png" };
 async function drain() { for (let count = 0; count < 12; count++) await Promise.resolve(); }
-function fixture(config: WallpaperConfiguration, mode: "manage" | "active" = "active") {
-  let revision = 1;
+function fixture(config: Partial<WallpaperConfiguration> | Record<string, unknown>, mode: "manage" | "active" = "active", selected: boolean | Error = mode === "active") {
+  let revision = 0;
+  const expectedRevisions: number[] = [];
   let configuration = { ...config };
   let library: WallpaperLibrary = { version: 1, revision: 1, items: [candidateA, candidateB] };
   const calls: Array<{ operation: string; input: Record<string, unknown> }> = [];
@@ -20,6 +21,7 @@ function fixture(config: WallpaperConfiguration, mode: "manage" | "active" = "ac
     storage: {
       async get() { return { revision, values: { ...configuration } }; },
       async patch(fields: Partial<WallpaperConfiguration>, expected: number) {
+        expectedRevisions.push(expected);
         if (expected !== revision) throw new Error("configuration revision conflict");
         configuration = { ...configuration, ...fields }; revision++;
         return { revision, values: { ...configuration } };
@@ -39,8 +41,10 @@ function fixture(config: WallpaperConfiguration, mode: "manage" | "active" = "ac
           return { ok: false, ...releaseFailure };
         }
         if (operation === "wallpaper:getContext") return { ok: true, data: { epoch: "document-a" } };
-        if (operation === "wallpaper:selection") return mode === "active";
-        if (operation === "wallpaper:migrationStatus") return { reason: null, pending: false };
+        if (operation === "wallpaper:selection") {
+          if (selected instanceof Error) throw selected;
+          return selected;
+        }
         if (operation === "wallpaper:getLibrary") return { ok: true, data: library };
         if (operation === "wallpaper:setBackground") {
           if (!input.candidateId) return { ok: true, data: { media: null } };
@@ -69,7 +73,9 @@ function fixture(config: WallpaperConfiguration, mode: "manage" | "active" = "ac
       scope: { installationId: "wallpaper", generation: 1, epoch: "document-a", purpose: "background" } };
     request.resolve({ ok: true, data: { media } });
   }
-  return { controller, ctx, calls, pending, complete, emit,
+  return { controller, ctx, calls, pending, complete, emit, expectedRevisions, deactivate,
+    select(value: boolean | Error) { selected = value; emit("plugins:changed", {}); },
+    clearData() { configuration = {}; revision++; emit("plugins:changed", {}); },
     edit(next: Partial<WallpaperConfiguration>) { configuration = { ...configuration, ...next }; revision++; emit("plugins:changed", {}); },
     failRelease(failure: Error | { code: WallpaperErrorCode; message: string }) { releaseFailure = failure; },
     abortClient() { abort.abort(); },
@@ -78,6 +84,58 @@ function fixture(config: WallpaperConfiguration, mode: "manage" | "active" = "ac
 }
 
 describe("wallpaper builtin lifecycle", () => {
+  it("hydrates sparse linked storage, applies patches and releases the background on clearData", async () => {
+    const f = fixture({});
+    await drain();
+    expect(f.controller.getSnapshot()).toMatchObject({
+      revision: 0, configuration: DEFAULT_WALLPAPER_CONFIGURATION, loading: false, error: null, intent: null,
+    });
+    expect(f.calls.some(call => call.operation === "wallpaper:setBackground")).toBe(false);
+
+    await f.controller.patch({ opacity: 0 });
+    expect(await f.ctx.storage.get()).toEqual({ revision: 1, values: { opacity: 0 } });
+    expect(f.controller.getSnapshot()).toMatchObject({ revision: 1, configuration: { ...DEFAULT_WALLPAPER_CONFIGURATION, opacity: 0 } });
+    const file = { source: "file", candidateId: candidateA.candidateId } as const;
+    await f.controller.patch(file);
+    await drain();
+    expect(await f.ctx.storage.get()).toEqual({ revision: 2, values: { opacity: 0, ...file } });
+    f.complete(0);
+    await drain();
+    expect(f.controller.getBackgroundSnapshot()).toMatchObject({ opacity: 0, source: { uri: "omp-desktop://app/wallpaper-media?id=lease-0" } });
+    await f.controller.patch({ url: null });
+    expect(f.expectedRevisions).toEqual([0, 1, 2]);
+    expect(f.controller.getSnapshot().configuration).toEqual({ ...file, opacity: 0, url: null });
+
+    f.clearData();
+    await drain();
+    expect(f.controller.getSnapshot()).toMatchObject({
+      revision: 4, configuration: DEFAULT_WALLPAPER_CONFIGURATION, loading: false, error: null, intent: null, loadStatus: "idle",
+    });
+    expect(f.calls.filter(call => call.operation === "wallpaper:setBackground").map(call => call.input.candidateId))
+      .toEqual([candidateA.candidateId, null]);
+    f.dispose();
+  });
+
+  it("reports corrupt storage without attempting to overwrite it", async () => {
+    const f = fixture({ source: "broken" });
+    await drain();
+    expect(f.controller.getSnapshot()).toMatchObject({ revision: -1, loading: false, error: expect.any(String) });
+    await expect(f.controller.patch({ source: "none" })).rejects.toThrow();
+    expect(f.expectedRevisions).toEqual([]);
+    expect((await f.ctx.storage.get()).values).toEqual({ source: "broken" });
+    f.dispose();
+  });
+
+  it.each([{ enabled: true }, { opacity: 1 }])("ignores older snapshots before validation: %j", async values => {
+    const f = fixture(DEFAULT_WALLPAPER_CONFIGURATION);
+    await drain();
+    await f.controller.patch({ opacity: 0 });
+    vi.spyOn(f.ctx.storage, "get").mockResolvedValueOnce({ revision: 0, values });
+    await f.controller.reloadConfiguration();
+    expect(f.controller.getSnapshot()).toMatchObject({ revision: 1, configuration: { opacity: 0 }, error: null });
+    f.dispose();
+  });
+
   it.each([
     { ...DEFAULT_WALLPAPER_CONFIGURATION, source: "none", candidateId: candidateA.candidateId, url: "https://example.com/a.png" },
     { ...DEFAULT_WALLPAPER_CONFIGURATION, source: "file", candidateId: null },
@@ -138,11 +196,11 @@ describe("wallpaper builtin lifecycle", () => {
   it("ignores old/equal library revisions and never binds a removed selection to a same-path replacement", async () => {
     const f = fixture({ ...DEFAULT_WALLPAPER_CONFIGURATION, source: "file", candidateId: candidateA.candidateId });
     await drain();
-    f.emit("wallpaper:libraryChanged", { version: 1, revision: 3, items: [] });
-    f.emit("wallpaper:libraryChanged", { version: 1, revision: 2, items: [candidateA] });
-    f.emit("wallpaper:libraryChanged", { version: 1, revision: 3, items: [candidateA] });
+    f.emit("omp:wallpaper:libraryChanged", { version: 1, revision: 3, items: [] });
+    f.emit("omp:wallpaper:libraryChanged", { version: 1, revision: 2, items: [candidateA] });
+    f.emit("omp:wallpaper:libraryChanged", { version: 1, revision: 3, items: [candidateA] });
     expect(f.controller.getSnapshot().library?.items).toEqual([]);
-    f.emit("wallpaper:libraryChanged", { version: 1, revision: 4, items: [{ ...candidateA, candidateId: candidateB.candidateId }] });
+    f.emit("omp:wallpaper:libraryChanged", { version: 1, revision: 4, items: [{ ...candidateA, candidateId: candidateB.candidateId }] });
     await drain();
     expect(f.controller.getBackgroundSnapshot()).toBeNull();
     expect(f.controller.getSnapshot().configuration.candidateId).toBe(candidateA.candidateId);
@@ -163,25 +221,51 @@ describe("wallpaper builtin lifecycle", () => {
     const f = fixture({ ...DEFAULT_WALLPAPER_CONFIGURATION, source: "file", candidateId: candidateA.candidateId });
     await drain();
     f.emit("wallpaper:selectionChanged", false);
+    expect(f.controller.getSnapshot().selected).toBe(false);
     f.complete(0); await drain();
     expect(f.controller.getBackgroundSnapshot()).toBeNull();
     expect(f.controller.getSnapshot().loadStatus).toBe("idle");
     f.emit("wallpaper:selectionChanged", true); await drain();
+    expect(f.controller.getSnapshot().selected).toBe(true);
     expect(f.pending).toHaveLength(2);
     f.complete(1); await drain();
     expect(f.controller.getBackgroundSnapshot()).not.toBeNull();
     f.dispose();
   });
 
-  it("reports preserved legacy file migration errors without suspending a selected URL background", async () => {
-    const f = fixture({ ...DEFAULT_WALLPAPER_CONFIGURATION, source: "url", url: "https://example.com/a.png" });
+  it("rechecks selection on plugin changes and acquires a file lease only while selected", async () => {
+    const f = fixture({ source: "file", candidateId: candidateA.candidateId }, "active", false);
+    expect(f.controller.getSnapshot().selected).toBeNull();
     await drain();
-    const intent = f.controller.getBackgroundSnapshot()!;
-    intent.onReady();
-    f.emit("wallpaper:migrationChanged", { reason: "Original wallpaper file is missing.", pending: false });
-    expect(f.controller.getSnapshot().migrationStatus?.reason).toBe("Original wallpaper file is missing.");
-    expect(f.controller.getSnapshot().loadStatus).toBe("ready");
-    expect(f.controller.getBackgroundSnapshot()).toBe(intent);
+    expect(f.calls.map(call => call.operation)).not.toContain("wallpaper:migrationStatus");
+    expect(f.controller.getSnapshot().selected).toBe(false);
+    expect(f.pending).toHaveLength(0);
+    f.select(true); await drain();
+    expect(f.calls.filter(call => call.operation === "wallpaper:selection")).toHaveLength(2);
+    expect(f.controller.getSnapshot().selected).toBe(true);
+    expect(f.pending.map(request => request.candidateId)).toEqual([candidateA.candidateId]);
+    f.complete(0); await drain();
+    expect(f.controller.getBackgroundSnapshot()?.source.uri).toContain("lease-0");
+    f.abortClient();
+    f.select(false); await drain();
+    expect(f.calls.filter(call => call.operation === "wallpaper:selection")).toHaveLength(2);
+    f.deactivate();
+    f.select(true); await drain();
+    expect(f.controller.getSnapshot().selected).toBeNull();
+    expect(f.controller.getBackgroundSnapshot()).toBeNull();
+    expect(f.calls.filter(call => call.operation === "wallpaper:selection")).toHaveLength(2);
+    f.dispose();
+  });
+
+  it("distinguishes selection failures from a confirmed unselected provider", async () => {
+    const f = fixture({ source: "url", url: "https://example.com/a.png" });
+    await drain();
+    f.select(new Error("selection unavailable")); await drain();
+    expect(f.controller.getSnapshot()).toMatchObject({ selected: null, intent: null, loadStatus: "error" });
+    f.select(false); await drain();
+    expect(f.controller.getSnapshot()).toMatchObject({ selected: false, loadStatus: "idle", loadError: null });
+    f.controller.dispose();
+    expect(f.controller.getSnapshot().selected).toBeNull();
     f.dispose();
   });
 
@@ -258,7 +342,7 @@ describe("wallpaper builtin lifecycle", () => {
     const before = f.calls.length;
     f.complete(0);
     f.emit("plugins:changed", {});
-    f.emit("wallpaper:libraryChanged", { version: 1, revision: 8, items: [candidateB] });
+    f.emit("omp:wallpaper:libraryChanged", { version: 1, revision: 8, items: [candidateB] });
     f.controller.retry(); await drain();
     expect(f.calls).toHaveLength(before);
     expect(f.controller.getBackgroundSnapshot()).toBeNull();
