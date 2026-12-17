@@ -229,7 +229,7 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
       </div>
       {providerUnselected && <div className="wp-notice" role="status" data-testid="wallpaper-provider-unselected">
         <p>{text("providerHint", "配置已保存。请点击上方的「设为当前背景」，或在「外观 → 背景提供者」中选择壁纸插件。",
-          "Settings saved. Choose Set as current background above or select Wallpaper under Appearance → Background provider.")}</p>
+          "Settings saved. Choose “Use as background” above or select Wallpaper under Appearance → Background provider.")}</p>
         <button type="button" onClick={retryWallpaper}>{t("settings.appearance.wallpaper.library.retry")}</button>
       </div>}
       {installation.enabled && state.loadStatus === "error" && <div className="wp-notice wp-danger" role="alert">

@@ -8,7 +8,7 @@ Install a compatible wallpaper package through **Settings → Plugins → Discov
 
 Choose a source with the three buttons or use the arrow keys, Home, and End. You can switch again while a save is pending: the last choice wins, and repeating the same choice does not queue another save.
 
-Saving a file or URL does not select the plugin as Desktop's background provider. Use **Set as current background** above the plugin settings or select Wallpaper under **Appearance → Background provider**. **Retry** checks the selection again; provider changes also take effect automatically.
+Saving a file or URL does not select the plugin as Desktop's background provider. Click **Use as background** above the plugin settings or select Wallpaper under **Appearance → Background provider**. **Retry** checks the selection again; provider changes also take effect automatically.
 
 The summary shows the saved file and path or the actual URL and detected media type. A configured candidate has a secondary marker. Only an enabled, selected provider whose media has loaded gets the applied checkmark and accent border. Disabled, unselected, loading, failed and empty states are shown separately.
 
@@ -22,7 +22,7 @@ With Wallpaper enabled, the home screen hides decorative-motion controls and its
 
 The candidate grid is continuously scrollable and virtualized, not paginated or limited to 48 entries. Covers are static, including video covers. There is no rotation. Candidate IDs and their order are preserved.
 
-Search by file name or path and combine the search with **All**, **Images** or **Videos**. Filters are local to this view; clearing them restores the library order. Selections in **Manage** include hidden results. Use **Clear selection** to start over. Removal requires confirmation in the panel. Escape cancels before deletion starts and returns focus to the removal button; after deletion focus moves to the nearest visible candidate, the search field if no matches remain, or **Add files** for an empty library.
+Search by file name or path and combine the search with **All**, **Image** or **Video**. Filters are local to this view; clearing them restores the library order. Selections in **Manage** include hidden results. Use **Clear selection** to start over. Removal requires confirmation in the panel. Escape cancels before deletion starts and returns focus to the removal button; after deletion focus moves to the nearest visible candidate, the search field if no matches remain, or **Add files** for an empty library.
 
 Arrow keys, Home, and End move keyboard focus. Enter or Space applies the focused card, or toggles it in **Manage**; holding either activation key acts only once, while held arrow keys continue navigating. If scrolling removes the focused card, Enter and Space do nothing until a card receives focus again.
 
