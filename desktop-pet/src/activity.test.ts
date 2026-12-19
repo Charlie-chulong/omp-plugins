@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PET_ACTIVITY, PetActivitySnapshots, parsePetActivity } from "./activity.js";
+import { DEFAULT_PET_ACTIVITY, DEFAULT_PET_THEME, PetActivitySnapshots, parsePetActivity, resolvePetTheme } from "./activity.js";
 import type { DesktopPetActivity, DesktopPetTask, PetTaskStatus } from "./types.js";
 
 function task(
@@ -31,6 +31,40 @@ function activity(
     tasks,
   };
 }
+
+describe("activity theme", () => {
+  it("keeps older publishers readable without accepting malformed palettes", () => {
+    const legacy = activity([]);
+    delete legacy.theme;
+    expect(parsePetActivity(legacy).theme).toEqual(DEFAULT_PET_THEME);
+    expect(DEFAULT_PET_THEME.mode).toBe("dark");
+    for (const theme of [null, { mode: "dark" }, { ...DEFAULT_PET_THEME, mode: "auto" }]) {
+      expect(() => parsePetActivity({ ...legacy, theme })).toThrow();
+    }
+  });
+
+  it.each(["#abcdef0", "#fff;display:none", "rgb(256,0,0)", "rgba(1,2,3,1.1)", "url(foo)", `rgb(${" ".repeat(64)}0,0,0)`])(
+    "rejects invalid or oversized wire colors: %s", (accent) => {
+      expect(() => parsePetActivity({ ...activity([]), theme: { ...DEFAULT_PET_THEME, accent } })).toThrow();
+    },
+  );
+
+  it("switches plugin palettes without a directory revision and uses valid aliases", () => {
+    const snapshots = new PetActivitySnapshots();
+    snapshots.publish(1, activity([]));
+    const theme = resolvePetTheme({
+      surface0: "invalid", background: "#ffe", raised: "#fff", surface2: "#ffeedd88",
+      borderSubtle: "rgba(1, 2, 3, 0.5)", accent: "#a06", statusDanger: "#b00",
+    }, "plugin:midnight");
+    snapshots.publish(1, parsePetActivity({ ...activity([]), theme }));
+    expect(snapshots.get().theme).toMatchObject({
+      mode: "light", surface: "#ffe", raised: "#fff", control: "#ffeedd88",
+      border: "rgba(1, 2, 3, 0.5)", accent: "#a06", danger: "#b00",
+    });
+    expect(resolvePetTheme({ surface0: "rgb(10,20,30)" }, "light").mode).toBe("dark");
+    expect(resolvePetTheme({}, "light").mode).toBe("light");
+  });
+});
 
 describe("companion activity snapshots", () => {
   it("prioritizes real attention before blocked, review and working tasks", () => {

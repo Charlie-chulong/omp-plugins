@@ -4,7 +4,7 @@ These are plugin-specific acceptance requirements and historical qualification r
 
 ## Runtime support boundary
 
-The native host's overlay implementation requires `BrowserWindow.setIgnoreMouseEvents`, including transparent-pixel passthrough and drag interaction. Its [current implementation](https://github.com/iris-cat-dev/omp/blob/main/packages/desktop/src/plugins/native-overlay.ts) calls this API; plugin reload cannot add a missing runtime API.
+The [native stage](../src/stage-window.ts) needs `BrowserWindow.setIgnoreMouseEvents` only for transparent-pixel passthrough, not for display. Without a topmost setter, only the window's initial topmost option applies. The stage selects a work area from the display list and the primary display. A failed bubble-side calculation must not prevent first paint.
 
 An earlier macOS packaging note reported that this API was missing and that activity publication was verified with the default hidden pet only; that result did not establish full overlay compatibility. The note did not identify the affected runtime version. Later historical native records below include successful real-input overlay qualification and a mini-electron 0.1.38 artifact. Keep these distinct: the earlier failure is not a blanket current macOS support claim, and the later runs do not qualify an arbitrary new artifact.
 
@@ -12,12 +12,11 @@ An earlier macOS packaging note reported that this API was missing and that acti
 
 - Preserve startup-ready behavior and no startup flash, default and old settings, real transparent-pixel input passthrough, the 4 px drag threshold, nonactivating focus, and all three sizes. Cover DPI, main-window zoom, multiple monitors, and negative coordinates.
 - Navigate to the real highest-priority task with precise host and conversation identity; preserve multi-host activity freshness. Main conversations remain independent tasks, and subagents never become pet tasks. Closing a publisher must not discard another connected window's known pending work.
-- Validate PNG, manifest, atlas geometry, and strict resource limits, including 20 MiB and 4096 × 4096. Preserve the five required animation states, compatibility with old packages without bubbles, and complete bubbles for new image-based authoring. Resources do not execute code; import never replaces, auto-selects, or enables a pet.
-- Independent local authoring must not change ordinary conversation model/default-setting boundaries. The old shell/helper/installation entry paths must not depend on global Node or Python. Converter exit must not stop the real daemon. New helpers run the plugin-owned installer rather than restoring the removed `--desktop-pet-install` command.
+- Validate PNG, manifest, atlas geometry, and strict resource limits, including 20 MiB and 4096 × 4096. Preserve the five required animation states and packages with or without custom bubbles. Resources do not execute code; import never replaces, auto-selects, or enables a pet.
 - Remote connections, project switching, and phone pairing must not transmit pet resources, paths, selections, or playback authorization. Remote bundles still require local trust. Reject calls with the wrong frame, epoch, activation, or installation.
 - Qualify actual macOS, Windows, and Linux packaged runtimes and record supported behavior. Known mini-electron input-passthrough/media failures stay version-specific failures until verified; changed filenames, guessed versions, or mock bridges do not establish a fix.
 
-Plugin consumer regressions live beside the implementation: [service](../src/service.test.ts), [client](../src/client.test.tsx), [activity](../src/activity.test.ts), [geometry](../src/geometry.test.ts), [HTML](../src/html.test.ts), [library](../src/library.test.ts), [manifest](../src/manifest.test.ts), [images](../src/images.test.ts), [creation](../src/creation.test.ts), [installer](../src/install-pet.test.ts), [bubbles](../src/bubble.test.ts), and [work chatter](../src/work-chatter.test.ts). Generic native-overlay authorization/lifecycle regressions remain in the [host native-overlay tests](https://github.com/iris-cat-dev/omp/blob/main/packages/desktop/src/plugins/native-overlay.test.ts). Automated consumer checks do not replace actual native input, model-authoring, or multi-display acceptance.
+Plugin consumer regressions live beside the implementation: [service](../src/service.test.ts), [client](../src/client.test.tsx), [activity](../src/activity.test.ts), [stage geometry](../src/stage-geometry.test.ts), [stage window](../src/stage-window.test.ts), [menu window](../src/menu-window.test.ts), [menu HTML](../src/menu-html.test.ts), [stage HTML](../src/stage-html.test.ts), [library](../src/library.test.ts), [manifest](../src/manifest.test.ts), [images](../src/images.test.ts), [bubbles](../src/bubble.test.ts), and [work chatter](../src/work-chatter.test.ts). Automated consumer checks do not replace actual native input or multi-display acceptance.
 
 ## 历史原生输入与任务导航证据
 
@@ -35,7 +34,7 @@ Plugin consumer regressions live beside the implementation: [service](../src/ser
 
 未修改生产 main 入口、无 `--app` 的真实 GUI 在 `native-qualified-production-cJPeQD` 通过：packaged renderer／preload bridge、私有 daemon 启动及实际 generated shell → bundled NodeMode helper → Desktop CLI → Native 图片转换均可用。转换前后 daemon PID／serverId／完整设置相同，退出后 owned windows 为零，私有 daemon 由同 profile CLI 正常停止。外层 `sandbox-exec` 禁解释器策略下，生产 renderer sandbox 初始化返回 EPERM；完整 Native 转换的严格策略验收仍受该环境限制，未禁用 renderer sandbox 绕过。
 
-上述 shell → Desktop CLI 是此前分发产物的历史路径。当前插件的新工作区 helper 直接运行 `dist/cjs/install-pet.js`；不得把旧验收记录理解为恢复 Desktop 宠物安装命令。
+上述 shell → Desktop CLI 是此前分发产物的历史路径，不属于当前插件的文件夹导入流程。
 
 ## 历史暂停范围
 

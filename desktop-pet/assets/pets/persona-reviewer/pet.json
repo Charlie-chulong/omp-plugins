@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Reviewer娘",
+  "description": "独立审查员 Reviewer娘扎着银紫色马尾，戴着金丝眼镜，手持水晶护盾。",
+  "spritesheet": "sprites.png",
+  "frameWidth": 160,
+  "frameHeight": 160,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "running": {
+      "row": 1,
+      "frames": 4,
+      "fps": 5
+    },
+    "needs_input": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "ready": {
+      "row": 3,
+      "frames": 4,
+      "fps": 6
+    },
+    "blocked": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4
+    },
+    "dragging": {
+      "row": 5,
+      "frames": 4,
+      "fps": 5
+    }
+  },
+  "bubble": {
+    "appearance": {
+      "background": "#FBEEFF",
+      "foreground": "#4F285E",
+      "border": "#A15CB1",
+      "shape": "speech",
+      "fontSize": 13,
+      "fontWeight": "normal",
+      "padding": 10,
+      "borderRadius": 14,
+      "maxWidth": 230,
+      "animation": "fade"
+    },
+    "states": {
+      "idle": {
+        "messages": [
+          "Reviewer娘擦亮了眼镜，有改动要我看看吗？"
+        ],
+        "delayMs": 12000,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "offline": {
+        "messages": [
+          "审查台离线了，等连接恢复。"
+        ],
+        "delayMs": 1200,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "running": {
+        "messages": [
+          "放大镜就位，正在逐项核对。"
+        ],
+        "delayMs": 1700,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "needs_input": {
+        "messages": [
+          "有一处需要你确认，来看看？"
+        ],
+        "delayMs": 300,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "ready": {
+        "messages": [
+          "审查结束，结论请过目。"
+        ],
+        "delayMs": 100,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "blocked": {
+        "messages": [
+          "这项核查过不去，一起看看原因吧。"
+        ],
+        "delayMs": 100,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "dragging": {
+        "messages": [
+          "换个角度看，或许能发现细节。"
+        ],
+        "delayMs": 200,
+        "durationMs": 2600,
+        "repeatDelayMs": 0
+      },
+      "petted": {
+        "messages": [
+          "嗯……这次摸摸，准予通过。"
+        ],
+        "delayMs": 0,
+        "durationMs": 3200,
+        "repeatDelayMs": 0
+      }
+    }
+  }
+}

@@ -1,8 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { installPetPackage } from "./creation-cli.js";
+import { afterEach, describe, expect, it } from "vitest";
 import { PetLibrary } from "./library.js";
 import { parsePetManifest, validatePetSheet } from "./manifest.js";
 import type { PetBubbleProfile, PetBubbleState, PetDescriptor } from "./types.js";
@@ -10,8 +9,6 @@ import type { PetBubbleProfile, PetBubbleState, PetDescriptor } from "./types.js
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
   await Promise.all(
     temporaryDirectories
       .splice(0)
@@ -85,8 +82,6 @@ function petLibrary(root: string): PetLibrary {
   return new PetLibrary({
     builtInDirectory: path.join(root, "built-in"),
     userDataPath: path.join(root, "user-data"),
-    pluginDirectory: root,
-    executablePath: process.execPath,
     decodeImage: (data) => ({ width: data.readUInt32BE(16), height: data.readUInt32BE(20), bitmap: Buffer.from([0, 0, 0, 255, 0, 0, 0, 0]), preview: data }),
   });
 }
@@ -378,27 +373,4 @@ describe("pet profile package compatibility", () => {
     }
     expect(imported[0].bubble).not.toEqual(imported[1].bubble);
   });
-
-  it.each(["missing", "incomplete"])(
-    "rejects %s new-authoring profiles before image conversion without changing source files",
-    async (kind) => {
-      const root = await temporaryRoot();
-      const value =
-        kind === "missing"
-          ? manifest
-          : { ...manifest, bubble: { appearance: bubbleProfile().appearance } };
-      const content = await writePackage(root, value);
-      const sprite = await readFile(path.join(root, "sprites.png"));
-      const convertImage = vi.fn();
-      await expect(installPetPackage({
-        manifestPath: path.join(root, "pet.json"),
-        inputImage: path.join(root, "generated.webp"),
-        convertImage,
-        library: petLibrary(root),
-      })).rejects.toThrow(TypeError);
-      expect(convertImage).not.toHaveBeenCalled();
-      expect(await readFile(path.join(root, "pet.json"), "utf8")).toBe(content);
-      expect(await readFile(path.join(root, "sprites.png"))).toEqual(sprite);
-    },
-  );
 });

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ async function library() {
   roots.push(root);
   const userDataPath = path.join(root, "profile");
   await mkdir(userDataPath);
-  return { root, userDataPath, pets: new PetLibrary({ pluginDirectory, builtInDirectory: path.join(pluginDirectory, "assets", "pets"), userDataPath, executablePath: process.execPath, decodeImage: decodePetImage }) };
+  return { root, userDataPath, pets: new PetLibrary({ builtInDirectory: path.join(pluginDirectory, "assets", "pets"), userDataPath, decodeImage: decodePetImage }) };
 }
 async function customPackage(directory: string) {
   await mkdir(directory, { recursive: true });
@@ -33,7 +33,7 @@ function pngFromUrl(url: string): Buffer {
   return Buffer.from(url.slice(separator + 1), "base64");
 }
 
-describe("folder pet asset and authoring boundaries", () => {
+describe("folder pet assets", () => {
   it("exposes Iris as decodable sprites and a cropped preview without host resource handlers", async () => {
     const { pets } = await library();
     const descriptors = petListRpc.output.parse(await pets.list());
@@ -52,19 +52,10 @@ describe("folder pet asset and authoring boundaries", () => {
     const manifestBefore = await readFile(path.join(existingDirectory, "pet.json"));
     const imported = await pets.importDirectory(sourceDirectory);
     expect(pngFromUrl(imported.spriteUrl)).toEqual(sourceImage);
-    const fresh = new PetLibrary({ pluginDirectory, builtInDirectory: path.join(pluginDirectory, "assets", "pets"), userDataPath, executablePath: process.execPath, decodeImage: decodePetImage });
+    const fresh = new PetLibrary({ builtInDirectory: path.join(pluginDirectory, "assets", "pets"), userDataPath, decodeImage: decodePetImage });
     expect((await fresh.getSelected(imported.id)).spriteUrl).toBe(imported.spriteUrl);
     expect(pngFromUrl((await fresh.getSelected("existing-fox")).spriteUrl)).toEqual(existingImage);
     expect(await readFile(path.join(existingDirectory, "pet.json"))).toEqual(manifestBefore);
     expect(await readFile(path.join(sourceDirectory, "sprites.png"))).toEqual(sourceImage);
-  });
-  it("keeps context reads non-mutating and creates independent complete authoring workspaces", async () => {
-    const { userDataPath, pets } = await library();
-    expect(pets.creationContext()).toEqual({ cwd: userDataPath });
-    expect(await readdir(userDataPath)).toEqual([]);
-    const first = await pets.prepareCreation("A garden fox"), second = await pets.prepareCreation();
-    expect(first.cwd).not.toBe(second.cwd);
-    expect(path.dirname(first.cwd)).toBe(path.join(userDataPath, "pet-workspaces"));
-    expect(await sharp(await readFile(path.join(first.cwd, "iris-reference.png"))).metadata()).toMatchObject({ format: "png" });
   });
 });

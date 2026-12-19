@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "DeepSeek娘",
+  "description": "裹着冬装小棉袄的呆萌鲸鱼娘，像条圆滚滚的蓝色大肥鱼，干饭永远第一名。",
+  "spritesheet": "sprites.png",
+  "frameWidth": 160,
+  "frameHeight": 160,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "running": {
+      "row": 1,
+      "frames": 4,
+      "fps": 5
+    },
+    "needs_input": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "ready": {
+      "row": 3,
+      "frames": 4,
+      "fps": 6
+    },
+    "blocked": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4
+    },
+    "dragging": {
+      "row": 5,
+      "frames": 4,
+      "fps": 5
+    }
+  },
+  "bubble": {
+    "appearance": {
+      "background": "#E9F2FF",
+      "foreground": "#19365F",
+      "border": "#4179CD",
+      "shape": "thought",
+      "fontSize": 13,
+      "fontWeight": "normal",
+      "padding": 10,
+      "borderRadius": 14,
+      "maxWidth": 230,
+      "animation": "fade"
+    },
+    "states": {
+      "idle": {
+        "messages": [
+          "小棉袄暖呼呼的，小鲸鱼快睡着啦。"
+        ],
+        "delayMs": 12000,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "offline": {
+        "messages": [
+          "收不到声呐了，我在浮标旁等你。"
+        ],
+        "delayMs": 1200,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "running": {
+        "messages": [
+          "下潜中，去深处找找线索。"
+        ],
+        "delayMs": 1700,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "needs_input": {
+        "messages": [
+          "浮上来问一句，你想往哪边游？"
+        ],
+        "delayMs": 300,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "ready": {
+        "messages": [
+          "答案捞上岸啦！小鲸鱼可以去干饭了吗？"
+        ],
+        "delayMs": 100,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "blocked": {
+        "messages": [
+          "被海草缠住了，帮我理一理吧。"
+        ],
+        "delayMs": 100,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "dragging": {
+        "messages": [
+          "哎呀，谁钓起了一条蓝色大肥鱼？"
+        ],
+        "delayMs": 200,
+        "durationMs": 2600,
+        "repeatDelayMs": 0
+      },
+      "petted": {
+        "messages": [
+          "小鲸鱼也蹭了蹭你的手心。"
+        ],
+        "delayMs": 0,
+        "durationMs": 3200,
+        "repeatDelayMs": 0
+      }
+    }
+  }
+}

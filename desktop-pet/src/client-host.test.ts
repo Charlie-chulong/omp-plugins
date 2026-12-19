@@ -1,10 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OmpAgent, OmpAgentListResult, OmpAgentUpdate, OmpApi, OmpWorkspace, OmpWorkspaceListResult, OmpWorkspaceUpdate } from "@omp-desktop/client";
 import { PARENT_AGENT_ID_LABEL } from "@omp-desktop/protocol/agent-labels";
+import { defaultTeamSetup, type TeamActivity, type TeamView } from "@omp-desktop/protocol/agent-team";
+import { deriveDesktopPetTeams } from "./team-model.js";
 import { PetHostActivityDirectory, petActivityAgent, petAgentLabels } from "./client-host.js";
 import { deriveDesktopPetTasks } from "./model.js";
 function agent(id: string, extra: Partial<OmpAgent> = {}): OmpAgent {
-  return { id, provider: "omp", cwd: "/pets", workspaceId: "workspace", model: "selected", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:01:00Z", lastUserMessageAt: null, status: "running", currentModeId: "full", availableModes: [], pendingPermissions: [], persistence: null, title: id, labels: {}, capabilities: { supportsRewind: false } as OmpAgent["capabilities"], ...extra };
+  return {
+    id, provider: "omp", cwd: "/pets", workspaceId: "workspace", model: "selected", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:01:00Z", lastUserMessageAt: null, status: "running", currentModeId: "full", availableModes: [], pendingPermissions: [], persistence: null, title: id, labels: {},
+    capabilities: {
+      supportsStreaming: false,
+      supportsSessionPersistence: false,
+      supportsDynamicModes: false,
+      supportsMcpServers: false,
+      supportsReasoningStream: false,
+      supportsToolInvocations: false,
+    },
+    ...extra,
+  };
 }
 function workspace(name = "Renamed workspace"): OmpWorkspace {
   return { id: "workspace", name, title: name } as OmpWorkspace;
@@ -89,6 +102,117 @@ describe("context-owned public task directory", () => {
     h.directory.dispose();
   });
 });
+
+function teamHost() {
+  const h = host();
+  const lead = agent("lead", { title: "基米王", features: [{ type: "select", id: "workflow_mode", value: "team", label: "Mode", options: [] }] });
+  const view: TeamView = {
+    leadId: lead.id, revision: 1, setup: { ...defaultTeamSetup(), leadName: "基米王" }, availableCycles: [1],
+    cycle: { number: 1, phase: "running", objective: "Build", workers: [], error: null, summary: null },
+  };
+  const activity: TeamActivity = { cycle: 1, messages: [], notes: [], nextCursor: null, hasMore: false };
+  const unsubscribe = vi.fn(async () => {});
+  const lease = { view, unsubscribe };
+  let event!: (e: { leadId: string; revision: number }) => void;
+  const teams = {
+    watch: vi.fn(async () => lease),
+    get: vi.fn(async (): Promise<TeamView | null> => view),
+    activity: vi.fn(async () => activity),
+    subscribe: (listener: typeof event) => { event = listener; return vi.fn(); },
+  };
+  Object.assign(h.omp, { teams });
+  h.list.mockResolvedValue(page([lead], 2));
+  return { ...h, teams, lease, activity, notify: (revision: number) => event({ leadId: lead.id, revision }),
+    remove: () => h.updateAgent({ kind: "remove", agentId: lead.id, generation: "one", seq: 3 }) };
+}
+
+describe("team watch ownership", () => {
+  it("keeps the lease view when activity fails, then releases it exactly once on removal", async () => {
+    const h = teamHost();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      h.teams.activity.mockRejectedValueOnce(new Error("history unavailable"));
+      await h.directory.start();
+      expect(h.directory.snapshot().teamViews.get("lead")).toEqual(h.lease.view);
+      expect(h.directory.snapshot().teamActivities.has("lead")).toBe(false);
+      h.remove();
+      expect(h.directory.snapshot().teamViews.has("lead")).toBe(false);
+    } finally {
+      warn.mockRestore();
+      h.directory.dispose();
+    }
+    expect(h.lease.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("retains a late lease across newer refreshes without reverting their view or activity", async () => {
+    const h = teamHost();
+    const initial = deferred<typeof h.lease>();
+    const older = deferred<TeamView>();
+    h.teams.watch.mockReturnValueOnce(initial.promise);
+    h.teams.get.mockReturnValueOnce(older.promise).mockResolvedValueOnce({ ...h.lease.view, revision: 3 });
+    await h.directory.start();
+    h.notify(2);
+    h.notify(3);
+    await vi.waitFor(() => expect(h.directory.snapshot().teamActivities.get("lead")).toEqual(h.activity));
+    older.resolve({ ...h.lease.view, revision: 2 });
+    initial.resolve(h.lease);
+    await Promise.all([older.promise, initial.promise]);
+    expect(h.directory.snapshot().teamViews.get("lead")?.revision).toBe(3);
+    expect(h.lease.unsubscribe).not.toHaveBeenCalled();
+    h.directory.dispose();
+    expect(h.lease.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it.each(["remove", "dispose"] as const)("releases a watch acquired after %s without publishing it", async reason => {
+    const h = teamHost();
+    const pending = deferred<typeof h.lease>();
+    h.teams.watch.mockReturnValueOnce(pending.promise);
+    await h.directory.start();
+    if (reason === "remove") h.remove();
+    else h.directory.dispose();
+    pending.resolve(h.lease);
+    await pending.promise;
+    expect(h.lease.unsubscribe).toHaveBeenCalledOnce();
+    expect(h.directory.snapshot().teamViews.has("lead")).toBe(false);
+    h.directory.dispose();
+  });
+
+  it("allows a new watch on the next directory sync after initial failure", async () => {
+    const h = teamHost();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      h.teams.watch.mockRejectedValueOnce(new Error("offline"));
+      await h.directory.start();
+      await h.directory.refresh();
+      expect(h.directory.snapshot().teamViews.get("lead")?.setup.leadName).toBe("基米王");
+    } finally {
+      h.directory.dispose();
+      warn.mockRestore();
+    }
+  });
+
+  it("keeps the explicit lead name while the lease is pending, then uses the configured name on arrival", async () => {
+    const h = teamHost();
+    const pending = deferred<typeof h.lease>();
+    h.teams.watch.mockReturnValueOnce(pending.promise);
+    const team = () => {
+      const snapshot = h.directory.snapshot();
+      return deriveDesktopPetTeams({ ...snapshot, resolveLabel: snapshot.resolveAgentLabel,
+        untitledLabel: "Untitled", canControl: false, canApprove: false })[0]!;
+    };
+    try {
+      await h.directory.start();
+      expect(team()).toMatchObject({ hasFullTeamApi: false, members: [{ teamName: "基米王", name: "Renamed workspace" }] });
+      const setup = { ...h.lease.view.setup, leadName: "配置名" };
+      pending.resolve({ ...h.lease, view: { ...h.lease.view, setup } });
+      await pending.promise;
+      expect(team()).toMatchObject({ hasFullTeamApi: true, members: [{ teamName: "配置名", name: "Renamed workspace" }] });
+    } finally {
+      h.directory.dispose();
+    }
+  });
+});
+
 describe("pet main conversation identity", () => {
   it("excludes delegated agents even across workspaces or with an absent parent", () => {
     const agents = [agent("primary"), agent("child", { labels: { [PARENT_AGENT_ID_LABEL]: "missing" }, workspaceId: "other" })];

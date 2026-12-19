@@ -7,22 +7,20 @@ import {
   parsePetManifest,
   validatePetSheet,
 } from "./manifest.js";
-import { createPetCreationWorkspace } from "./creation-workspace.js";
-import type { PetCreationWorkspace, PetDescriptor, PetManifest } from "./types.js";
+import type { PetDescriptor, PetManifest } from "./types.js";
+
+const PET_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
 interface PetEntry {
   descriptor: PetDescriptor;
   manifest: PetManifest;
   spritePath: string;
   spriteDigest: string;
-  preview: Buffer;
 }
 
 export interface PetLibraryOptions {
   builtInDirectory: string;
   userDataPath: string;
-  pluginDirectory: string;
-  executablePath: string;
   decodeImage(data: Buffer, crop: { x: number; y: number; width: number; height: number }): { width: number; height: number; bitmap: Buffer; preview: Buffer } | Promise<{ width: number; height: number; bitmap: Buffer; preview: Buffer }>;
 }
 
@@ -91,7 +89,6 @@ async function readPetEntry(directory: string, id: string, builtIn: boolean, dec
     );
   }
   const spriteDigest = createHash("sha256").update(spriteData).digest("hex");
-  const preview = image.preview;
   return {
     descriptor: {
       id,
@@ -99,7 +96,7 @@ async function readPetEntry(directory: string, id: string, builtIn: boolean, dec
       description: manifest.description ?? "",
       builtIn,
       spriteUrl: `data:image/png;base64,${spriteData.toString("base64")}`,
-      previewUrl: `data:image/png;base64,${preview.toString("base64")}`,
+      previewUrl: `data:image/png;base64,${image.preview.toString("base64")}`,
       frameWidth: manifest.frameWidth,
       frameHeight: manifest.frameHeight,
       sheetWidth: width,
@@ -110,7 +107,6 @@ async function readPetEntry(directory: string, id: string, builtIn: boolean, dec
     manifest,
     spritePath,
     spriteDigest,
-    preview,
   };
 }
 
@@ -123,12 +119,22 @@ export class PetLibrary {
   }
 
   async list(): Promise<PetDescriptor[]> {
-    const iris = await readPetEntry(path.join(this.options.builtInDirectory, "iris"), "iris", true, this.options.decodeImage);
-    const nextEntries = new Map<string, PetEntry>([["iris", iris]]);
+    const nextEntries = new Map<string, PetEntry>();
+    const builtIns = await readdir(this.options.builtInDirectory, { withFileTypes: true });
+    for (const entry of builtIns) {
+      if (!entry.isDirectory() || !PET_ID.test(entry.name)) continue;
+      const directory = path.join(this.options.builtInDirectory, entry.name);
+      try {
+        nextEntries.set(entry.name, await readPetEntry(directory, entry.name, true, this.options.decodeImage));
+      } catch (error) {
+        // A broken optional skin must not hide the default pet or the custom library.
+        if (entry.name === "iris") throw error;
+      }
+    }
     await mkdir(this.customDirectory, { recursive: true });
     const directories = await readdir(this.customDirectory, { withFileTypes: true });
     for (const entry of directories) {
-      if (entry.name === "iris" || !/^[a-z0-9][a-z0-9-]{0,80}$/.test(entry.name)) continue;
+      if (nextEntries.has(entry.name) || !PET_ID.test(entry.name)) continue;
       if (entry.isSymbolicLink())
         throw new TypeError(`Custom pet ${entry.name} is a symbolic link.`);
       if (!entry.isDirectory()) continue;
@@ -146,27 +152,29 @@ export class PetLibrary {
     }
     this.entries.clear();
     for (const [id, entry] of nextEntries) this.entries.set(id, entry);
-    return [
-      iris.descriptor,
-      ...[...nextEntries.values()]
-        .filter((entry) => !entry.descriptor.builtIn)
-        .map((entry) => entry.descriptor)
-        .sort(
-          (left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id),
-        ),
-    ];
+    return this.cachedDescriptors();
+  }
+
+  cachedDescriptors(): PetDescriptor[] {
+    return [...this.entries.values()].map(({ descriptor }) => descriptor).sort((a, b) => {
+      if (a.builtIn !== b.builtIn) return a.builtIn ? -1 : 1;
+      if (!a.builtIn) return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+      return Number(b.id === "iris") - Number(a.id === "iris") || a.id.localeCompare(b.id);
+    });
   }
 
   async getSelected(id: string): Promise<PetDescriptor> {
-    if (!/^[a-z0-9][a-z0-9-]{0,80}$/.test(id)) throw new TypeError("Invalid selected pet ID.");
+    if (!PET_ID.test(id)) throw new TypeError("Invalid selected pet ID.");
     let entry = this.entries.get(id);
     if (!entry) {
-      const directory =
-        id === "iris"
-          ? path.join(this.options.builtInDirectory, "iris")
-          : path.join(this.customDirectory, id);
+      const builtInPath = path.join(this.options.builtInDirectory, id);
+      const builtIn = !!(await lstat(builtInPath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return null;
+      }));
       try {
-        entry = await readPetEntry(directory, id, id === "iris", this.options.decodeImage);
+        const directory = builtIn ? builtInPath : path.join(this.customDirectory, id);
+        entry = await readPetEntry(directory, id, builtIn, this.options.decodeImage);
       } catch (error) {
         if (error instanceof Error && "code" in error && error.code === "ENOENT")
           throw new TypeError(
@@ -179,7 +187,6 @@ export class PetLibrary {
     }
     return entry.descriptor;
   }
-
 
   async importDirectory(directory: string): Promise<PetDescriptor> {
     if (typeof directory !== "string" || !directory.trim())
@@ -209,20 +216,5 @@ export class PetLibrary {
     this.entries.set(id, installed);
     return installed.descriptor;
   }
-
-  creationContext(): { cwd: string } {
-    return { cwd: this.options.userDataPath };
-  }
-
-  async prepareCreation(description?: string): Promise<PetCreationWorkspace> {
-    const iris = await this.getSelected("iris");
-    const preview = this.entries.get(iris.id)!.preview;
-    return createPetCreationWorkspace({
-      ...this.options,
-      description,
-      referencePreview: preview,
-    });
-  }
-
 }
 

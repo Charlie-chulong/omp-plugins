@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "ChatGpt娘",
+  "description": "银白发、紫眼睛的呆萌白龙娘，一卡壳就会呆住，嘴角还挂着一滴口水。",
+  "spritesheet": "sprites.png",
+  "frameWidth": 160,
+  "frameHeight": 160,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "running": {
+      "row": 1,
+      "frames": 4,
+      "fps": 5
+    },
+    "needs_input": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "ready": {
+      "row": 3,
+      "frames": 4,
+      "fps": 6
+    },
+    "blocked": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4
+    },
+    "dragging": {
+      "row": 5,
+      "frames": 4,
+      "fps": 5
+    }
+  },
+  "bubble": {
+    "appearance": {
+      "background": "#F5F2FF",
+      "foreground": "#382B60",
+      "border": "#9683D1",
+      "shape": "rounded",
+      "fontSize": 13,
+      "fontWeight": "normal",
+      "padding": 10,
+      "borderRadius": 14,
+      "maxWidth": 230,
+      "animation": "fade"
+    },
+    "states": {
+      "idle": {
+        "messages": [
+          "白龙娘守着键盘呢，没在打瞌睡哦。"
+        ],
+        "delayMs": 12000,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "offline": {
+        "messages": [
+          "信号飞远了，我先收起翅膀等一等。"
+        ],
+        "delayMs": 1200,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "running": {
+        "messages": [
+          "小龙爪敲得飞快，尾巴也跟着打拍子！"
+        ],
+        "delayMs": 1700,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "needs_input": {
+        "messages": [
+          "龙角竖好啦，下一步听你的。"
+        ],
+        "delayMs": 300,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "ready": {
+        "messages": [
+          "写好啦！快看白龙娘带回来的答案。"
+        ],
+        "delayMs": 100,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "blocked": {
+        "messages": [
+          "大脑过载，流口水中……救救白龙娘！"
+        ],
+        "delayMs": 100,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "dragging": {
+        "messages": [
+          "等一下，我还没张开翅膀呀！"
+        ],
+        "delayMs": 200,
+        "durationMs": 2600,
+        "repeatDelayMs": 0
+      },
+      "petted": {
+        "messages": [
+          "再摸摸龙角，尾巴就要摇起来啦。"
+        ],
+        "delayMs": 0,
+        "durationMs": 3200,
+        "repeatDelayMs": 0
+      }
+    }
+  }
+}

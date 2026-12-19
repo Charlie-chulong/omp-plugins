@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Claude娘",
+  "description": "抱着厚书的橘发大小姐，读到入迷时，连书拿反了都没发现。",
+  "spritesheet": "sprites.png",
+  "frameWidth": 160,
+  "frameHeight": 160,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "running": {
+      "row": 1,
+      "frames": 4,
+      "fps": 5
+    },
+    "needs_input": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "ready": {
+      "row": 3,
+      "frames": 4,
+      "fps": 6
+    },
+    "blocked": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4
+    },
+    "dragging": {
+      "row": 5,
+      "frames": 4,
+      "fps": 5
+    }
+  },
+  "bubble": {
+    "appearance": {
+      "background": "#FFF2E6",
+      "foreground": "#592919",
+      "border": "#CD704B",
+      "shape": "speech",
+      "fontSize": 13,
+      "fontWeight": "normal",
+      "padding": 10,
+      "borderRadius": 14,
+      "maxWidth": 230,
+      "animation": "fade"
+    },
+    "states": {
+      "idle": {
+        "messages": [
+          "本小姐读到哪一页了……咦，书签呢？"
+        ],
+        "delayMs": 12000,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "offline": {
+        "messages": [
+          "连线断了，我先夹好书签。"
+        ],
+        "delayMs": 1200,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "running": {
+        "messages": [
+          "一边翻书，一边敲键盘，忙得很呢！"
+        ],
+        "delayMs": 1700,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "needs_input": {
+        "messages": [
+          "这一页有两种写法，你来选好吗？"
+        ],
+        "delayMs": 300,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "ready": {
+        "messages": [
+          "最后一笔落下啦，来读读看。"
+        ],
+        "delayMs": 100,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "blocked": {
+        "messages": [
+          "这里打了个结，陪我看一下批注吧。"
+        ],
+        "delayMs": 100,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "dragging": {
+        "messages": [
+          "慢点呀，墨水还没干！"
+        ],
+        "delayMs": 200,
+        "durationMs": 2600,
+        "repeatDelayMs": 0
+      },
+      "petted": {
+        "messages": [
+          "嘿嘿，在页边送你一朵小花。"
+        ],
+        "delayMs": 0,
+        "durationMs": 3200,
+        "repeatDelayMs": 0
+      }
+    }
+  }
+}

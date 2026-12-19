@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Gemini娘",
+  "description": "蓝紫渐变发的哈基米猫娘，红金异色瞳里藏着闪亮的四芒星。",
+  "spritesheet": "sprites.png",
+  "frameWidth": 160,
+  "frameHeight": 160,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "running": {
+      "row": 1,
+      "frames": 4,
+      "fps": 5
+    },
+    "needs_input": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "ready": {
+      "row": 3,
+      "frames": 4,
+      "fps": 6
+    },
+    "blocked": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4
+    },
+    "dragging": {
+      "row": 5,
+      "frames": 4,
+      "fps": 5
+    }
+  },
+  "bubble": {
+    "appearance": {
+      "background": "#F1EEFF",
+      "foreground": "#38256B",
+      "border": "#8972D9",
+      "shape": "thought",
+      "fontSize": 13,
+      "fontWeight": "normal",
+      "padding": 10,
+      "borderRadius": 14,
+      "maxWidth": 230,
+      "animation": "fade"
+    },
+    "states": {
+      "idle": {
+        "messages": [
+          "喵，猜猜四芒星藏在哪只爪子里？"
+        ],
+        "delayMs": 12000,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "offline": {
+        "messages": [
+          "星链断开了，暂时听不到你啦。"
+        ],
+        "delayMs": 1200,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "running": {
+        "messages": [
+          "小猫爪哒哒哒，把星光敲成答案。"
+        ],
+        "delayMs": 1700,
+        "durationMs": 4000,
+        "repeatDelayMs": 0
+      },
+      "needs_input": {
+        "messages": [
+          "星图有条岔路，你想去哪边？"
+        ],
+        "delayMs": 300,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "ready": {
+        "messages": [
+          "星光汇齐啦，快来看看答案！"
+        ],
+        "delayMs": 100,
+        "durationMs": 4500,
+        "repeatDelayMs": 0
+      },
+      "blocked": {
+        "messages": [
+          "星图被云挡住了，帮我找找路吧。"
+        ],
+        "delayMs": 100,
+        "durationMs": 5500,
+        "repeatDelayMs": 0
+      },
+      "dragging": {
+        "messages": [
+          "抓稳啦，我们要划过夜空了！"
+        ],
+        "delayMs": 200,
+        "durationMs": 2600,
+        "repeatDelayMs": 0
+      },
+      "petted": {
+        "messages": [
+          "呼噜噜……耳朵后面也挠一挠嘛。"
+        ],
+        "delayMs": 0,
+        "durationMs": 3200,
+        "repeatDelayMs": 0
+      }
+    }
+  }
+}
