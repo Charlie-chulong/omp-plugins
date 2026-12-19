@@ -12,6 +12,7 @@ Optional folder-installed plugins and source examples for [OMP Desktop](https://
 - [blender/](blender/README.md): native OMP session tools for Blender viewport capture, modeling, selection handoff, and headless jobs.
 - [QQ Ask Notifier](ask-notifier/README.md): optional Windows QQ reminders for questions, plan reviews, and other decisions awaiting your input, with phone, Pad, or both-device delivery.
 - [windows-chat-share/](windows-chat-share/README.md): optional Windows plugin that adds explicitly shared ZIPs to the selected OMP conversation draft.
+- [prompt-library/](prompt-library/README.md): local prompt library with instant search, template filling, composer attachments, and portable backups. Run `npm install && npm run build` in `prompt-library/` without a Desktop checkout.
 - `examples/`: Catppuccin, Linear attachments, and the local counter plugin.
 
 ## Build in a Desktop checkout
