@@ -1,6 +1,6 @@
 {
   "name": "@omp-desktop/plugin-desktop-pet",
-  "version": "0.7.10",
+  "version": "0.7.11",
   "private": true,
   "type": "module",
   "main": "dist/cjs/client.js",
@@ -27,7 +27,7 @@
     "entries": { "client": "./dist/esm/client.js", "service": "./dist/esm/service.js", "native": "./dist/cjs/native.js" },
     "capabilities": ["native.main", "files.scoped", "native.dialog", "native.navigation", "agents.events", "agents.prompt", "agents.permissions"]
   },
-  "dependencies": { "@omp-desktop/plugin": "0.7.10", "@omp-desktop/client": "*", "@omp-desktop/protocol": "*", "sharp": "^0.35.4", "zod": "^4.4.3" },
+  "dependencies": { "@omp-desktop/plugin": "0.7.11", "@omp-desktop/client": "*", "@omp-desktop/protocol": "*", "sharp": "^0.35.4", "zod": "^4.4.3" },
   "devDependencies": { "esbuild": "0.28.2", "electron": "^41.2.0" },
   "peerDependencies": { "react": "*", "react-native": "*", "react-i18next": "*", "react-native-unistyles": "*" }
 }
