@@ -12,6 +12,7 @@ Optional folder-installed plugins and source examples for [OMP Desktop](https://
 - [blender/](blender/README.md): native OMP session tools for Blender viewport capture, modeling, selection handoff, and headless jobs.
 - [QQ Ask Notifier](ask-notifier/README.md): optional Windows QQ reminders for questions, plan reviews, and other decisions awaiting your input, with phone, Pad, or both-device delivery.
 - [windows-chat-share/](windows-chat-share/README.md): optional Windows plugin that adds explicitly shared ZIPs to the selected OMP conversation draft.
+- [relay-quota-guard/](relay-quota-guard/README.md): 中转额度管家，按远程主机管理本机模型共享权限和预算，支持额度预占、用量结算与 CSV 对账。转发前拦截需要宿主支持 `models.bridge.policy`。
 - `examples/`: Catppuccin, Linear attachments, and the local counter plugin.
 
 ## Build in a Desktop checkout

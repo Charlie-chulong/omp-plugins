@@ -1,0 +1,33 @@
+{
+  "name": "omp-relay-quota-guard",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "按远程主机管理本地模型中转权限、用量与配额",
+  "type": "module",
+  "files": ["dist", "README.md"],
+  "ompDesktop": {
+    "apiVersion": 1,
+    "id": "relay-quota-guard",
+    "owner": "desktop",
+    "entries": { "client": "./dist/client.mjs", "service": "./dist/service.mjs" },
+    "capabilities": ["models.bridge.policy", "files.scoped", "agents.events", "agents.prompt"]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify:desktop": "node scripts/verify-desktop.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.1.0",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "@omp-desktop/plugin": "0.7.11",
+    "react": "19.1.0",
+    "zod": "^4.4.3"
+  },
+  "peerDependenciesMeta": { "@omp-desktop/plugin": { "optional": true } },
+  "engines": { "node": ">=22.5.0" }
+}
