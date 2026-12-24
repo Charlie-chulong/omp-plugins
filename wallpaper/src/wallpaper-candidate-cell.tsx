@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type CSSProperties } from "react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { WallpaperCandidate } from "@omp-desktop/protocol/desktop-wallpaper";
 import type { WallpaperThumbnailResult } from "./wallpaper-thumbnail-queue";
@@ -8,105 +8,24 @@ export interface WallpaperGridAppearance {
   nameGap: number;
   fontSize: number | string;
   fontFamily: string;
-  primary: string;
-  foreground: string;
-  muted: string;
-  border: string;
-  surface0: string;
-  surface2: string;
   radius: number;
   smallRadius: number;
 }
-
-const IMAGE_STYLE: CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
 
 interface CellProps {
   item: WallpaperCandidate;
   index: number;
   column: number;
   preview: WallpaperThumbnailResult | null | undefined;
+  configured: boolean;
   applied: boolean;
   selected: boolean;
   managing: boolean;
   disabled: boolean;
   tabbable: boolean;
-  textHeight: number;
-  appearance: WallpaperGridAppearance;
   buttonRef: (node: HTMLButtonElement | null) => void;
   onFocus: (id: string) => void;
   onActivate: (id: string) => void;
-}
-
-function useCellStyles(
-  appearance: WallpaperGridAppearance,
-  textHeight: number,
-  applied: boolean,
-  selected: boolean,
-  disabled: boolean,
-) {
-  return useMemo(() => {
-    const badge: CSSProperties = {
-      position: "absolute",
-      top: 3,
-      right: 3,
-      borderRadius: appearance.smallRadius,
-      background: appearance.surface0,
-      padding: 2,
-      display: "flex",
-    };
-    return {
-      button: {
-        width: 96,
-        padding: 0,
-        border: 0,
-        background: "transparent",
-        color: "inherit",
-        font: "inherit",
-        textAlign: "left",
-        cursor: disabled ? "default" : "pointer",
-        outlineColor: appearance.primary,
-      } satisfies CSSProperties,
-      cover: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        position: "relative",
-        boxSizing: "border-box",
-        width: 96,
-        height: 72,
-        overflow: "hidden",
-        borderRadius: appearance.radius,
-        border: `2px solid ${applied ? appearance.primary : appearance.border}`,
-        background: appearance.surface2,
-      } satisfies CSSProperties,
-      placeholder: {
-        fontSize: appearance.fontSize,
-        padding: 4,
-        textAlign: "center",
-        color: appearance.muted,
-      } satisfies CSSProperties,
-      name: {
-        display: "block",
-        width: 96,
-        height: textHeight,
-        lineHeight: "1.25",
-        whiteSpace: "nowrap",
-        textOverflow: "ellipsis",
-        overflow: "hidden",
-        marginTop: appearance.nameGap,
-      } satisfies CSSProperties,
-      badge,
-      appliedBadge: { ...badge, right: "auto", left: 3 } satisfies CSSProperties,
-      selectedBadge: {
-        ...badge,
-        right: "auto",
-        left: 3,
-        width: 14,
-        height: 14,
-        border: `1px solid ${selected ? appearance.primary : appearance.border}`,
-      } satisfies CSSProperties,
-    };
-  }, [appearance, textHeight, applied, selected, disabled]);
 }
 
 export function WallpaperCandidateCell({
@@ -114,70 +33,87 @@ export function WallpaperCandidateCell({
   index,
   column,
   preview,
+  configured,
   applied,
   selected,
   managing,
   disabled,
   tabbable,
-  textHeight,
-  appearance,
   buttonRef,
   onFocus,
   onActivate,
 }: CellProps) {
-  const { t } = useTranslation();
-  const styles = useCellStyles(appearance, textHeight, applied, selected, disabled);
+  const { t, i18n } = useTranslation();
   const handleFocus = useCallback(() => onFocus(item.candidateId), [onFocus, item.candidateId]);
   const handleActivate = useCallback(
     () => onActivate(item.candidateId),
     [onActivate, item.candidateId],
   );
   const kind = t(`settings.appearance.wallpaper.library.${item.kind}`);
-  let state = "";
-  if (managing && selected) state = t("settings.appearance.wallpaper.library.selected");
-  else if (applied) state = t("settings.appearance.wallpaper.library.applied");
-  const label = `${item.name}\n${item.path}\n${kind}${state ? ` · ${state}` : ""}`;
+  const pressed = managing ? selected : configured;
+  const status = applied
+    ? t("settings.appearance.wallpaper.library.applied")
+    : configured
+      ? t("settings.appearance.wallpaper.library.configured", {
+          defaultValue: i18n?.language?.startsWith("zh") ? "已配置" : "Configured",
+        })
+      : "";
+  const selection = managing && selected ? t("settings.appearance.wallpaper.library.selected") : "";
+  const label = `${item.name}\n${item.path}\n${kind}${status ? ` · ${status}` : ""}${selection ? ` · ${selection}` : ""}`;
   return (
-    <div role="gridcell" aria-colindex={column + 1} aria-selected={managing ? selected : applied}>
+    <div role="gridcell" aria-colindex={column + 1} aria-selected={pressed}>
       <button
         ref={buttonRef}
         type="button"
+        className="wp-candidate"
+        data-configured={configured}
+        data-managing={managing}
+        data-applied={applied}
         data-candidate-id={item.candidateId}
         data-candidate-index={index}
         tabIndex={tabbable ? 0 : -1}
         disabled={disabled}
         aria-label={label}
-        aria-pressed={managing ? selected : applied}
+        aria-pressed={pressed}
         title={label}
         onFocus={handleFocus}
         onClick={handleActivate}
-        style={styles.button}
       >
-        <span style={styles.cover}>
+        <span className="wp-candidate-cover">
           {preview?.url ? (
-            <img src={preview.url} alt="" draggable={false} style={IMAGE_STYLE} />
+            <img src={preview.url} alt="" draggable={false} />
           ) : (
-            <span style={styles.placeholder}>
+            <span className="wp-candidate-placeholder">
               {preview?.failed
                 ? t("settings.appearance.wallpaper.library.previewUnavailable")
                 : t("settings.appearance.wallpaper.library.previewLoading")}
             </span>
           )}
-          <span aria-hidden style={styles.badge}>
-            {item.kind === "video" ? "▶" : "▧"}
+          <span aria-hidden className="wp-candidate-kind">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+              {item.kind === "video" ? (
+                <path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor" />
+              ) : (
+                <>
+                  <rect x="1.5" y="2" width="13" height="12" rx="2" />
+                  <circle cx="5.5" cy="6" r="1" />
+                  <path d="m2 12 3-3 2 2 3.5-4 4 4" />
+                </>
+              )}
+            </svg>
           </span>
-          {applied && !managing ? (
-            <span aria-hidden style={styles.appliedBadge}>
-              <span style={{ color: appearance.primary }}>✓</span>
-            </span>
-          ) : null}
+          {status ? <span aria-hidden className="wp-candidate-status">{applied ? "✓ " : null}{status}</span> : null}
           {managing ? (
-            <span aria-hidden style={styles.selectedBadge}>
-              {selected ? <span style={{ color: appearance.primary }}>✓</span> : null}
+            <span aria-hidden className="wp-candidate-check">
+              {selected ? (
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m3 8 3 3 7-7" />
+                </svg>
+              ) : null}
             </span>
           ) : null}
         </span>
-        <span style={styles.name}>{item.name}</span>
+        <span className="wp-candidate-name">{item.name}</span>
       </button>
     </div>
   );

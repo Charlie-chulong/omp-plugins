@@ -4,16 +4,20 @@ import type { PluginSettingsPageProps } from "@omp-desktop/plugin";
 import { useWallpaperController, useWallpaperSnapshot } from "./context.js";
 import { WallpaperCandidateGrid, type WallpaperCandidateGridHandle } from "./wallpaper-candidate-grid.js";
 import type { WallpaperGridAppearance } from "./wallpaper-candidate-cell.js";
-import type { WallpaperConfiguration } from "./source.js";
+import { parseRemoteWallpaperSource, type WallpaperConfiguration } from "./source.js";
+import { WALLPAPER_STYLES } from "./styles.js";
 
-const ROW_STYLE: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, padding: "16px 0" };
-const INPUT_STYLE: CSSProperties = { color: "inherit", background: "var(--wallpaper-solid)", font: "inherit", border: "1px solid var(--colors-border, #666)", borderRadius: 6, padding: "8px 10px", minWidth: 160 };
-const TOOLBAR_STYLE: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, padding: "12px 0" };
-const BUTTON_STYLE: CSSProperties = { ...INPUT_STYLE, minWidth: 0, cursor: "pointer" };
-const HINT_STYLE: CSSProperties = { color: "var(--wallpaper-muted)", margin: "4px 0", overflowWrap: "anywhere" };
+const SOURCES = ["none", "file", "url"] as const;
+
+const appearance: WallpaperGridAppearance = {
+  gap: 12, nameGap: 6, fontSize: "inherit", fontFamily: "inherit", radius: 10, smallRadius: 6,
+};
 
 export function WallpaperSettings({ theme, layout, installation }: PluginSettingsPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const text = (key: string, zh: string, en: string) => t(`settings.appearance.wallpaper.${key}`, {
+    defaultValue: i18n?.language?.startsWith("zh") ? zh : en,
+  });
   const controller = useWallpaperController();
   const state = useWallpaperSnapshot();
   const config = state.configuration;
@@ -27,51 +31,103 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
   const [draftUrl, setDraftUrl] = useState(config.url ?? "");
   const [draftOpacity, setDraftOpacity] = useState<number | null>(null);
   const urlEditing = useRef(false);
+  const savingUrl = useRef<{ url: string | null } | null>(null);
+  const opacitySeq = useRef(0);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "image" | "video">("all");
+  const items = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const all = state.library?.items ?? [];
+    if (!search && filter === "all") return all;
+    return all.filter(item => (filter === "all" || item.kind === filter) &&
+      (item.name.toLowerCase().includes(search) || item.path.toLowerCase().includes(search)));
+  }, [state.library, filter, query]);
   const latestOpacity = useRef<number | null>(null);
+  const pendingSource = useRef<{ value: WallpaperConfiguration["source"] | null; count: number; seq: number }>({
+    value: null, count: 0, seq: 0,
+  });
   const mounted = useRef(true);
   const busyRef = useRef(false);
   const grid = useRef<WallpaperCandidateGridHandle>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [focusRequest, setFocusRequest] = useState<number | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; controller.previewOpacity(null); };
   }, [controller]);
-  useEffect(() => { if (!urlEditing.current) setDraftUrl(config.url ?? ""); }, [config.url]);
+  useEffect(() => {
+    if (!urlEditing.current && (!savingUrl.current || savingUrl.current.url === config.url)) setDraftUrl(config.url ?? "");
+  }, [config.url]);
   useEffect(() => {
     const members = new Set(state.library?.items.map(item => item.candidateId));
     setSelected(previous => new Set([...previous].filter(id => members.has(id))));
-    if (state.library?.items.length === 0) { setConfirming(false); setFocusRequest(0); }
+    if (state.library?.items.length === 0) { setQuery(""); setFilter("all"); }
   }, [state.library]);
   useLayoutEffect(() => {
-    if (confirming && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [confirming]);
+    if (!confirming) return;
+    if (!selected.size && !busy) { setConfirming(false); setFocusRequest(0); return; }
+    cancelButton.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!busyRef.current) setConfirming(false);
+    };
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("keydown", escape, true);
+      removeButton.current?.focus();
+    };
+  }, [confirming, selected.size, busy]);
   useEffect(() => {
     if (focusRequest === null || confirming || busy) return;
     const frame = requestAnimationFrame(() => {
-      if (state.library?.items.length) grid.current?.focusNearest(focusRequest);
+      if (items.length) grid.current?.focusNearest(focusRequest);
+      else if (searchInput.current) searchInput.current.focus();
       else addButton.current?.focus();
       setFocusRequest(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, confirming, busy, state.library]);
+  }, [focusRequest, confirming, busy, items]);
   const fail = useCallback((error: unknown) => {
     if (mounted.current) setOperationError(error instanceof Error ? error.message : String(error));
   }, []);
   const patch = useCallback(async (fields: Partial<WallpaperConfiguration>) => {
     setOperationError(null);
-    try { await controller.patch(fields); return true; } catch (error) { fail(error); return false; }
+    const pending = pendingSource.current;
+    if (fields.source !== undefined) {
+      pending.value = fields.source;
+      pending.count++;
+      pending.seq++;
+    }
+    try {
+      await controller.patch(fields);
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    } finally {
+      if (fields.source !== undefined && --pending.count === 0) pending.value = null;
+    }
   }, [controller, fail]);
   const handleSourceChange = useCallback(async (source: WallpaperConfiguration["source"]) => {
-    if (!(await patch({ source })) || source !== "file") return;
-    const { candidateId } = controller.getSnapshot().configuration;
-    if (candidateId) grid.current?.refreshPreview(candidateId);
+    const pending = pendingSource.current;
+    const activeTarget = pending.count > 0 ? pending.value : controller.getSnapshot().configuration.source;
+    if (source === activeTarget) return;
+    const save = patch({ source });
+    const seq = pending.seq;
+    if (!(await save) || source !== "file" || seq !== pending.seq) return;
+    const saved = controller.getSnapshot().configuration;
+    if (saved.source === "file" && saved.candidateId) grid.current?.refreshPreview(saved.candidateId);
   }, [patch, controller]);
   const handleApply = useCallback(async (candidateId: string) => {
     const retry = config.source === "file" && config.candidateId === candidateId;
-    const applied = await patch({ source: "file", candidateId });
-    if (applied) {
+    const save = patch({ source: "file", candidateId });
+    const seq = pendingSource.current.seq;
+    if (await save && seq === pendingSource.current.seq) {
       if (retry) controller.retry();
       grid.current?.refreshPreview(candidateId);
     }
@@ -100,7 +156,7 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
   }, [controller, t, fail]);
   const handleRemove = useCallback(async () => {
     if (busyRef.current || !selected.size) return;
-    const nearest = state.library?.items.findIndex(item => selected.has(item.candidateId)) ?? 0;
+    const nearest = items.findIndex(item => selected.has(item.candidateId));
     busyRef.current = true; setBusy("removing"); setOperationError(null);
     try {
       const response = await controller.remove([...selected]);
@@ -110,72 +166,191 @@ export function WallpaperSettings({ theme, layout, installation }: PluginSetting
       setFocusRequest(Math.max(0, nearest));
     } catch (error) { fail(error); }
     finally { busyRef.current = false; if (mounted.current) setBusy(null); }
-  }, [selected, state.library, controller, t, fail]);
+  }, [selected, items, controller, t, fail]);
   const commitOpacity = useCallback(() => {
     const value = latestOpacity.current;
     if (value === null) return;
     latestOpacity.current = null;
-    void patch({ opacity: value }).finally(() => { if (mounted.current) setDraftOpacity(null); controller.previewOpacity(null); });
+    const seq = ++opacitySeq.current;
+    void patch({ opacity: value }).finally(() => {
+      if (mounted.current && seq === opacitySeq.current && latestOpacity.current === null) {
+        setDraftOpacity(null);
+        controller.previewOpacity(null);
+      }
+    });
   }, [patch, controller]);
-  const appearance = useMemo<WallpaperGridAppearance>(() => ({ gap: 12, nameGap: 4, fontSize: "inherit", fontFamily: "inherit",
-    primary: theme.colors.accent, foreground: theme.colors.foreground, muted: theme.colors.foregroundMuted,
-    border: "var(--colors-border, #666)", surface0: theme.colors.surface0, surface2: theme.colors.surface0, radius: 6, smallRadius: 3 }), [theme]);
-  const rootStyle = useMemo<CSSProperties>(() => ({ color: theme.colors.foreground, font: "inherit", maxWidth: 860,
-    "--wallpaper-solid": theme.colors.surface0, "--wallpaper-muted": theme.colors.foregroundMuted } as CSSProperties), [theme]);
+  const percent = Math.round((draftOpacity ?? config.opacity) * 100);
+  const draftMedia = parseRemoteWallpaperSource(draftUrl);
+  const invalidUrl = !!draftUrl.trim() && !draftMedia;
+  const commitUrl = async () => {
+    const url = draftUrl.trim() || null;
+    const previous = savingUrl.current ? savingUrl.current.url : controller.getSnapshot().configuration.url;
+    if (invalidUrl || state.loading || url === previous) return;
+    const request = { url };
+    savingUrl.current = request;
+    try { await patch(request); }
+    finally { if (savingUrl.current === request) savingUrl.current = null; }
+  };
+  const colors = theme.colors;
+  const rootStyle = {
+    "--wp-surface": colors.surface0, "--wp-fg": colors.foreground, "--wp-muted": colors.foregroundMuted,
+    "--wp-accent": colors.accent, "--wp-accent-fg": colors.accentForeground, "--wp-danger": colors.statusDanger,
+  } as CSSProperties;
   const current = config.source === "file" ? state.library?.items.find(item => item.candidateId === config.candidateId) : null;
-  const error = operationError ?? state.error ?? state.migrationError ?? state.cleanupError;
+  const error = operationError ?? state.error ?? state.cleanupError;
+  const remote = config.source === "url" ? parseRemoteWallpaperSource(config.url) : null;
+  const kind = remote?.kind ?? current?.kind;
+  const applied = !!kind && installation.enabled && state.selected === true && state.loadStatus === "ready";
+  const providerUnselected = installation.enabled && state.selected === false && !!kind &&
+    !state.loading && !state.error && state.loadStatus !== "error" && (!!remote || !state.libraryError);
+  const failed = state.loadStatus === "error" || !!state.error || (config.source === "file" && !!state.libraryError);
+  const status = !installation.enabled ? text("status.disabled", "插件已停用", "Plugin disabled")
+    : state.loading ? text("status.loading", "加载中", "Loading")
+    : failed ? text("status.failed", "加载失败", "Load failed")
+    : !kind ? text("status.none", "未启用壁纸", "No wallpaper")
+    : providerUnselected ? text("status.unselected", "未设为背景提供者", "Not selected as background provider")
+    : applied ? text("status.ready", "已生效", "Applied") : text("status.loading", "加载中", "Loading");
   if (layout.platform !== "web") return <p role="alert">{t("settings.appearance.wallpaper.library.previewUnavailable")}</p>;
-  return <section style={rootStyle} aria-label={t("settings.appearance.wallpaper.title")} data-testid="wallpaper-settings">
-    {state.loading ? <p style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.loading")}</p> : null}
-    {state.migrationStatus?.pending ? <p style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.loading")}</p> : null}
-    {state.migrationStatus?.reason ? <p role="alert" style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.operationError", { message: state.migrationStatus.reason })}</p> : null}
-    <div style={ROW_STYLE}>
-      <label htmlFor="wallpaper-source">{t("settings.appearance.wallpaper.source.label")}</label>
-      <select id="wallpaper-source" value={config.source} style={INPUT_STYLE} disabled={state.loading} onChange={event => void handleSourceChange(event.currentTarget.value as WallpaperConfiguration["source"])}>
-        {(["none", "file", "url"] as const).map(source => <option key={source} value={source}>{t(`settings.appearance.wallpaper.source.${source}`)}</option>)}
-      </select>
+  return <section className="wp-root" style={rootStyle} aria-label={t("settings.appearance.wallpaper.title")} data-testid="wallpaper-settings">
+    <style>{WALLPAPER_STYLES}</style>
+    <div className="wp-card wp-summary">
+      <div className="wp-stack" data-testid="wallpaper-current-summary" aria-live="polite">
+        <div className="wp-row">
+          <strong>{applied ? text("current", "当前生效", "Current background")
+            : kind ? text("configured", "已选定（尚未生效）", "Configured (not active)") : t("settings.appearance.wallpaper.title")}</strong>
+          <span className={`wp-badge ${applied ? "wp-primary" : failed ? "wp-danger" : ""}`}>{status}</span>
+        </div>
+        <div className="wp-actions">
+          {kind && <span className="wp-badge">{t(`settings.appearance.wallpaper.library.${kind}`)}</span>}
+          <span className="wp-value">{remote ? config.url : current ? current.name : config.source === "url"
+            ? text("url.missing", "未配置有效链接", "No valid URL") : t("settings.appearance.wallpaper.library.theme")}</span>
+        </div>
+        {current && <small>{current.path}</small>}
+      </div>
+      {providerUnselected && <div className="wp-notice" role="status" data-testid="wallpaper-provider-unselected">
+        <p>{text("providerHint", "配置已保存。请点击上方的「设为当前背景」，或在「外观 → 背景提供者」中选择壁纸插件。",
+          "Settings saved. Choose “Use as background” above or select Wallpaper under Appearance → Background provider.")}</p>
+        <button type="button" onClick={retryWallpaper}>{t("settings.appearance.wallpaper.library.retry")}</button>
+      </div>}
+      {installation.enabled && state.loadStatus === "error" && <div className="wp-notice wp-danger" role="alert">
+        <p>{t("settings.appearance.wallpaper.loadError")} {state.loadError}</p>
+        <button type="button" onClick={retryWallpaper}>{t("settings.appearance.wallpaper.library.retry")}</button>
+      </div>}
+      {error && !confirming && <div className="wp-notice wp-danger" role="alert">
+        <p>{t("settings.appearance.wallpaper.library.operationError", { message: error })}</p>
+        {state.error && <button type="button" onClick={() => { setOperationError(null); void controller.reloadConfiguration(); }}>{t("settings.appearance.wallpaper.library.retry")}</button>}
+      </div>}
     </div>
-    {config.source === "url" ? <div style={ROW_STYLE}>
-      <div><label htmlFor="wallpaper-url">{t("settings.appearance.wallpaper.url.label")}</label><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.url.hint")}</p></div>
-      <input id="wallpaper-url" type="url" value={draftUrl} style={INPUT_STYLE} data-testid="wallpaper-url-input"
-        onFocus={() => { urlEditing.current = true; }} onChange={event => setDraftUrl(event.currentTarget.value)}
-        onBlur={() => { urlEditing.current = false; void patch({ url: draftUrl || null }); }} />
-    </div> : null}
-    <div style={ROW_STYLE}>
-      <div><label htmlFor="wallpaper-opacity">{t("settings.appearance.wallpaper.opacity.label")}</label><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.opacity.hint")}</p></div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, width: 240 }}>
-        <input id="wallpaper-opacity" type="range" min={0} max={100} step={1} disabled={state.loading} value={Math.round((draftOpacity ?? config.opacity) * 100)} style={{ flex: 1, accentColor: theme.colors.accent }}
+    <div className="wp-card">
+      <h3>{text("display", "显示设置", "Display settings")}</h3>
+      <div className="wp-row">
+      <span id="wallpaper-source-label">{t("settings.appearance.wallpaper.source.label")}</span>
+      <div className="wp-segments" role="radiogroup" aria-labelledby="wallpaper-source-label" data-testid="wallpaper-source-group">
+        {SOURCES.map((source, index) => {
+          const active = config.source === source;
+          return <button key={source} type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1}
+            data-source={source} data-testid={`wallpaper-source-${source}`} disabled={state.loading}
+            onClick={() => void handleSourceChange(source)}
+            onKeyDown={event => {
+              if (event.altKey || event.ctrlKey || event.metaKey) return;
+              let next: number;
+              switch (event.key) {
+                case "ArrowLeft": case "ArrowUp": next = (index + SOURCES.length - 1) % SOURCES.length; break;
+                case "ArrowRight": case "ArrowDown": next = (index + 1) % SOURCES.length; break;
+                case "Home": next = 0; break;
+                case "End": next = SOURCES.length - 1; break;
+                default: return;
+              }
+              event.preventDefault();
+              event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+              void handleSourceChange(SOURCES[next]);
+            }}>{t(`settings.appearance.wallpaper.source.${source}`)}</button>;
+        })}
+      </div>
+    </div>
+      {config.source === "url" && <div className="wp-stack">
+        <div className="wp-actions">
+          <label htmlFor="wallpaper-url">{t("settings.appearance.wallpaper.url.label")}</label>
+          {draftMedia && <span className="wp-badge">{t(`settings.appearance.wallpaper.library.${draftMedia.kind}`)}</span>}
+        </div>
+        <div className="wp-actions">
+          <input id="wallpaper-url" type="url" value={draftUrl} data-testid="wallpaper-url-input" disabled={state.loading}
+            placeholder="https://" aria-invalid={invalidUrl} aria-describedby="wallpaper-url-hint"
+            onFocus={() => { urlEditing.current = true; }} onChange={event => setDraftUrl(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void commitUrl(); }
+            }}
+            onBlur={() => { urlEditing.current = false; void commitUrl(); }} />
+          <button className="wp-primary" type="button" data-testid="wallpaper-url-apply" disabled={state.loading || invalidUrl}
+            onClick={() => void commitUrl()}>{text("url.apply", "应用", "Apply")}</button>
+        </div>
+        <small id="wallpaper-url-hint" role={invalidUrl ? "alert" : undefined}>{invalidUrl
+          ? text("url.invalid", "请输入有效的 HTTP 或 HTTPS 链接。", "Enter a valid HTTP or HTTPS URL.")
+          : t("settings.appearance.wallpaper.url.hint")}</small>
+      </div>}
+      <div className="wp-stack wp-opacity">
+        <div className="wp-row">
+          <label htmlFor="wallpaper-opacity">{t("settings.appearance.wallpaper.opacity.label")}</label>
+          <output htmlFor="wallpaper-opacity">{percent}%</output>
+        </div>
+        <input id="wallpaper-opacity" type="range" min={0} max={100} step={1} disabled={state.loading} value={percent}
+          style={{ "--wp-fill": `${percent}%` } as CSSProperties}
           onChange={event => { const opacity = event.currentTarget.valueAsNumber / 100; latestOpacity.current = opacity; setDraftOpacity(opacity); controller.previewOpacity(opacity); }}
           onPointerUp={commitOpacity} onKeyUp={commitOpacity} onBlur={commitOpacity} />
-        <span>{Math.round((draftOpacity ?? config.opacity) * 100)}%</span>
+        <div className="wp-row">
+          <small>{t("settings.appearance.wallpaper.opacity.hint")}</small>
+          <div className="wp-actions wp-chips">
+            {[0, 50, 85, 100].map(value => <button key={value} type="button" disabled={state.loading}
+              data-testid={`wallpaper-opacity-preset-${value}`} aria-pressed={percent === value}
+              onClick={() => { latestOpacity.current = value / 100; commitOpacity(); }}>{value}%</button>)}
+          </div>
+        </div>
       </div>
     </div>
-    {installation.enabled && state.loadStatus === "error" ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.loadError")} {state.loadError}</p><button style={BUTTON_STYLE} onClick={retryWallpaper}>{t("settings.appearance.wallpaper.library.retry")}</button></div> : null}
-    {error && !confirming ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.operationError", { message: error })}</p>
-      {state.error || state.migrationError ? <button style={BUTTON_STYLE} onClick={() => { setOperationError(null); void controller.reloadConfiguration(); void controller.reloadMigrationStatus(); }}>{t("settings.appearance.wallpaper.library.retry")}</button> : null}
-    </div> : null}
-    <div data-testid="wallpaper-library">
-      <h3>{t("settings.appearance.wallpaper.library.title")}</h3>
-      <p style={HINT_STYLE} data-testid="wallpaper-current-summary">{t("settings.appearance.wallpaper.library.current", { name: current ? `${current.name} — ${current.path}` : t("settings.appearance.wallpaper.library.theme") })}</p>
-      <div style={TOOLBAR_STYLE}>
-        <button ref={addButton} style={BUTTON_STYLE} data-testid="wallpaper-add-files" disabled={!!busy || state.loading || !!state.libraryError} onClick={() => void handleAdd()}>{t(`settings.appearance.wallpaper.library.${busy === "adding" ? "adding" : "add"}`)}</button>
-        <button style={BUTTON_STYLE} data-testid="wallpaper-manage" disabled={!!busy || (!managing && !state.library?.items.length)} onClick={() => { setManaging(value => !value); setSelected(new Set()); }}>{t(`settings.appearance.wallpaper.library.${managing ? "done" : "manage"}`)}</button>
-        {managing ? <button style={{ ...BUTTON_STYLE, color: theme.colors.statusDanger }} data-testid="wallpaper-remove-selected" disabled={!!busy || !selected.size} onClick={() => { setOperationError(null); setConfirming(true); }}>{t("settings.appearance.wallpaper.library.remove", { count: selected.size })}</button> : null}
+    <div className="wp-card" data-testid="wallpaper-library">
+      <div className="wp-row">
+        <h3>{t("settings.appearance.wallpaper.library.title")} <span className="wp-badge">{state.library?.items.length ?? 0}</span></h3>
+        <div className="wp-actions">
+          <button type="button" className="wp-primary" ref={addButton} data-testid="wallpaper-add-files" disabled={!!busy || confirming || state.loading || !!state.libraryError} onClick={() => void handleAdd()}>{t(`settings.appearance.wallpaper.library.${busy === "adding" ? "adding" : "add"}`)}</button>
+          <button type="button" data-testid="wallpaper-manage" disabled={!!busy || confirming || (!managing && !state.library?.items.length)} onClick={() => { setManaging(value => !value); setSelected(new Set()); }}>{t(`settings.appearance.wallpaper.library.${managing ? "done" : "manage"}`)}</button>
+          {managing && <>
+            <button type="button" ref={removeButton} className="wp-danger" data-testid="wallpaper-remove-selected" disabled={!!busy || !selected.size} onClick={() => { setOperationError(null); setConfirming(true); }}>{t("settings.appearance.wallpaper.library.remove", { count: selected.size })}</button>
+            <button type="button" disabled={!!busy || confirming || !selected.size} onClick={() => setSelected(new Set())}>{text("clearSelection", "清空选择", "Clear selection")}</button>
+          </>}
+        </div>
       </div>
-      {state.libraryError ? <div role="alert"><p style={HINT_STYLE}>{t("settings.appearance.wallpaper.library.loadError")} {state.libraryError}</p><button style={BUTTON_STYLE} onClick={() => void controller.reloadLibrary()}>{t("settings.appearance.wallpaper.library.retry")}</button></div> : null}
-      {result ? <p style={HINT_STYLE} aria-live="polite" data-testid="wallpaper-batch-result">{result}</p> : null}
-      {rejections.length ? <div style={{ maxHeight: 160, overflowY: "auto" }}>{rejections.map((failure, index) => <p key={`${failure.path}:${index}`} style={HINT_STYLE}>{failure.path}: {failure.message}</p>)}</div> : null}
-      {!state.libraryError && state.library?.items.length === 0 ? <p style={HINT_STYLE} data-testid="wallpaper-library-empty">{t("settings.appearance.wallpaper.library.empty")}</p> : null}
-      {state.library?.items.length ? <WallpaperCandidateGrid ref={grid} items={state.library.items} currentId={config.source === "file" ? config.candidateId : null} managing={managing} selectedIds={selected} disabled={!!busy} onActivate={handleActivate} onEmptyFocus={() => addButton.current?.focus()} appearance={appearance} /> : null}
+      {confirming && <div className="wp-stack wp-confirm" role="alertdialog" aria-labelledby="wp-remove-title" aria-describedby="wp-remove-body" data-testid="wallpaper-remove-confirm">
+        <h3 id="wp-remove-title">{t("settings.appearance.wallpaper.library.removeTitle", { count: selected.size })}</h3>
+        <p id="wp-remove-body">{t("settings.appearance.wallpaper.library.removeMessage")}</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="wp-actions">
+          <button type="button" ref={cancelButton} disabled={!!busy} onClick={() => setConfirming(false)}>{t("settings.appearance.wallpaper.library.cancel")}</button>
+          <button type="button" className="wp-danger" data-testid="wallpaper-confirm-remove" disabled={!!busy} onClick={() => void handleRemove()}>{t("settings.appearance.wallpaper.library.confirmRemove")}</button>
+        </div>
+      </div>}
+      {state.libraryError && <div className="wp-notice" role="alert"><p>{t("settings.appearance.wallpaper.library.loadError")} {state.libraryError}</p><button type="button" onClick={() => void controller.reloadLibrary()}>{t("settings.appearance.wallpaper.library.retry")}</button></div>}
+      {result && <p aria-live="polite" data-testid="wallpaper-batch-result">{result}</p>}
+      {!!rejections.length && <div className="wp-rejections">{rejections.map((failure, index) => <p key={`${failure.path}:${index}`}>{failure.path}: {failure.message}</p>)}</div>}
+      {!state.libraryError && state.library?.items.length === 0 && <p className="wp-empty" data-testid="wallpaper-library-empty">{t("settings.appearance.wallpaper.library.empty")}</p>}
+      {!!state.library?.items.length && <>
+        <div className="wp-actions">
+          <input type="text" ref={searchInput} data-testid="wallpaper-search-input" value={query}
+            aria-label={text("search", "搜索文件名或路径", "Search name or path")} placeholder={text("search", "搜索文件名或路径", "Search name or path")}
+            onChange={event => setQuery(event.currentTarget.value)} />
+          {query && <button type="button" aria-label={text("clearSearch", "清空搜索", "Clear search")} onClick={() => { setQuery(""); searchInput.current?.focus(); }}>×</button>}
+          <div className="wp-actions wp-chips">
+            {(["all", "image", "video"] as const).map(value => <button type="button" key={value} data-testid={`wallpaper-filter-${value}`}
+              aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === "all" ? text("all", "全部", "All") : t(`settings.appearance.wallpaper.library.${value}`)}</button>)}
+          </div>
+        </div>
+        {items.length ? <WallpaperCandidateGrid ref={grid} items={items} currentId={current?.candidateId ?? null}
+          appliedId={applied && current ? current.candidateId : null} managing={managing} selectedIds={selected}
+          disabled={!!busy || confirming} onActivate={handleActivate} onEmptyFocus={() => addButton.current?.focus()} appearance={appearance} />
+          : <div className="wp-empty">
+            <p>{text("noMatches", "没有符合筛选条件的壁纸", "No matching wallpapers")}</p>
+            <button type="button" data-testid="wallpaper-clear-filters" onClick={() => { setQuery(""); setFilter("all"); searchInput.current?.focus(); }}>{text("clearFilters", "清除筛选", "Clear filters")}</button>
+          </div>}
+      </>}
     </div>
-    {confirming ? <dialog ref={dialog} aria-label={t("settings.appearance.wallpaper.library.removeTitle", { count: selected.size })}
-      onCancel={event => { if (busy) event.preventDefault(); else { setConfirming(false); setFocusRequest(0); } }}
-      style={{ color: theme.colors.foreground, background: theme.colors.surface0, border: "1px solid var(--colors-border, #666)", borderRadius: 12, padding: 24, maxWidth: 440 }}>
-      <h3>{t("settings.appearance.wallpaper.library.removeTitle", { count: selected.size })}</h3>
-      <p>{t("settings.appearance.wallpaper.library.removeMessage")}</p>
-      {error ? <p role="alert">{error}</p> : null}
-      <div style={TOOLBAR_STYLE}><button style={BUTTON_STYLE} disabled={!!busy} onClick={() => { setConfirming(false); setFocusRequest(0); }}>{t("settings.appearance.wallpaper.library.cancel")}</button>
-        <button style={{ ...BUTTON_STYLE, color: theme.colors.statusDanger }} data-testid="wallpaper-confirm-remove" disabled={!!busy} onClick={() => void handleRemove()}>{t("settings.appearance.wallpaper.library.confirmRemove")}</button></div>
-    </dialog> : null}
   </section>;
 }

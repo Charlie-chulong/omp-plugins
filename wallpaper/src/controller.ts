@@ -1,5 +1,5 @@
 import type { PluginBackgroundIntent, PluginClientContext, PluginStorageSnapshot } from "@omp-desktop/plugin";
-import { WallpaperLibrarySchema, WallpaperMigrationStatusSchema, type WallpaperMigrationStatus, type WallpaperAddResult, type WallpaperCommand, type WallpaperCommandData,
+import { WallpaperLibrarySchema, type WallpaperAddResult, type WallpaperCommand, type WallpaperCommandData,
   type WallpaperErrorCode, type WallpaperLibrary, type WallpaperMediaDescriptor, type WallpaperPreviewFailure, type WallpaperRemoveResult,
   type WallpaperResponse } from "@omp-desktop/protocol/desktop-wallpaper";
 import { DEFAULT_WALLPAPER_CONFIGURATION, parseRemoteWallpaperSource, type WallpaperConfiguration } from "./source.js";
@@ -20,8 +20,7 @@ export interface WallpaperSnapshot {
   loading: boolean;
   error: string | null;
   libraryError: string | null;
-  migrationStatus: WallpaperMigrationStatus | null;
-  migrationError: string | null;
+  selected: boolean | null;
   cleanupError: string | null;
   loadStatus: WallpaperLoadStatus;
   loadError: string | null;
@@ -32,13 +31,12 @@ function message(error: unknown): string { return error instanceof Error ? error
 /** Renderer drafts/readiness are local. The scoped SDK storage is the only persisted authority. */
 export class WallpaperController {
   private snapshot: WallpaperSnapshot = { configuration: DEFAULT_WALLPAPER_CONFIGURATION, revision: -1,
-    library: null, loading: true, error: null, libraryError: null, migrationStatus: null, migrationError: null, cleanupError: null, loadStatus: "idle", loadError: null, intent: null };
+    library: null, loading: true, error: null, libraryError: null, selected: null, cleanupError: null, loadStatus: "idle", loadError: null, intent: null };
   private listeners = new Set<() => void>();
   private context: Promise<{ epoch: string }> | null = null;
   private documentContext: { epoch: string } | null = null;
   private backgroundRevision = 0;
   private previewsRevision = 0;
-  private migrationRevision = 0;
   private attempt = 0;
   private sourceKey: string | null = null;
   private backgroundLease: { release(): void } | null = null;
@@ -54,27 +52,23 @@ export class WallpaperController {
   attach(ctx: PluginClientContext): () => void {
     this.contexts.add(ctx);
     this.ctx = ctx;
-    const stopLibrary = ctx.native.subscribe("wallpaper:libraryChanged", raw => {
+    const stopLibrary = ctx.native.subscribe("omp:wallpaper:libraryChanged", raw => {
       try { this.acceptLibrary(WallpaperLibrarySchema.parse(raw)); } catch (error) { this.failLibrary(error); }
     });
-    const stopConfiguration = ctx.native.subscribe("plugins:changed", () => { void this.reloadConfiguration(); });
+    const stopConfiguration = ctx.native.subscribe("plugins:changed", () => {
+      void this.reloadConfiguration();
+      if (this.active) void this.reloadSelection();
+    });
     const stopSelection = ctx.native.subscribe("wallpaper:selectionChanged", raw => {
+      if (!this.active || this.active.signal.aborted) return;
       if (typeof raw !== "boolean") throw new Error("Invalid wallpaper provider selection.");
       ++this.selectionRevision;
-      const changed = this.selected !== raw;
-      this.selected = raw;
-      this.reconcile(changed);
-    });
-    const stopMigration = ctx.native.subscribe("wallpaper:migrationChanged", raw => {
-      ++this.migrationRevision;
-      try { this.publish({ migrationStatus: WallpaperMigrationStatusSchema.parse(raw), migrationError: null }); }
-      catch (error) { this.publish({ migrationError: message(error) }); }
+      this.acceptSelection(raw);
     });
     void this.reloadConfiguration();
     void this.reloadLibrary();
-    void this.reloadMigrationStatus();
     return () => {
-      void stopLibrary(); void stopConfiguration(); void stopSelection(); void stopMigration();
+      void stopLibrary(); void stopConfiguration(); void stopSelection();
       this.contexts.delete(ctx);
       if (this.ctx === ctx) this.ctx = this.contexts.values().next().value ?? ctx;
     };
@@ -93,28 +87,33 @@ export class WallpaperController {
     return () => {
       if (this.active !== ctx) return;
       this.active = null;
+      this.selected = false;
       this.cancelBackground();
       this.sourceKey = null;
-      this.publish({ intent: null, loadStatus: "idle", loadError: null });
+      this.publish({ selected: null, intent: null, loadStatus: "idle", loadError: null });
     };
+  }
+  private acceptSelection(selected: boolean): void {
+    if (this.snapshot.selected === selected) return;
+    this.selected = selected;
+    this.publish({ selected });
+    this.reconcile(true);
   }
   private async reloadSelection(): Promise<void> {
     const active = this.active;
-    if (!active) return;
+    if (!active || active.signal.aborted) return;
     const revision = ++this.selectionRevision;
     try {
       const selected = await active.native.invoke<boolean>("wallpaper:selection");
       if (typeof selected !== "boolean") throw new Error("Invalid wallpaper provider selection.");
       if (this.active !== active || active.signal.aborted || revision !== this.selectionRevision) return;
-      const changed = this.selected !== selected;
-      this.selected = selected;
-      this.reconcile(changed);
+      this.acceptSelection(selected);
     } catch (error) {
       if (this.active !== active || active.signal.aborted || revision !== this.selectionRevision) return;
       this.selected = false;
       this.cancelBackground();
       this.sourceKey = null;
-      this.publish({ intent: null, loadStatus: "error", loadError: message(error) });
+      this.publish({ selected: null, intent: null, loadStatus: "error", loadError: message(error) });
     }
   }
   private async invoke<K extends WallpaperCommand>(command: K, input: Record<string, unknown>,
@@ -139,8 +138,8 @@ export class WallpaperController {
     return this.context;
   }
   private acceptConfiguration(result: PluginStorageSnapshot<WallpaperConfiguration>): void {
+    if (this.disposed || result.revision < this.snapshot.revision) return;
     const configuration = WallpaperConfigSchema.parse(result.values);
-    if (result.revision < this.snapshot.revision || this.disposed) return;
     this.publish({ configuration, revision: result.revision, loading: false, error: null });
     this.reconcile();
   }
@@ -163,21 +162,12 @@ export class WallpaperController {
     try { const { epoch } = await this.getContext(); this.acceptLibrary(WallpaperLibrarySchema.parse(await this.invoke("getLibrary", { epoch }))); }
     catch (error) { this.failLibrary(error); }
   };
-  reloadMigrationStatus = async (): Promise<void> => {
-    if (this.disposed) return;
-    const revision = ++this.migrationRevision;
-    try {
-      const status = WallpaperMigrationStatusSchema.parse(await this.ctx.native.invoke("wallpaper:migrationStatus"));
-      if (revision === this.migrationRevision) this.publish({ migrationStatus: status, migrationError: null });
-    } catch (error) {
-      if (revision === this.migrationRevision) this.publish({ migrationError: message(error) });
-    }
-  };
 
   patch = (fields: Partial<WallpaperConfiguration>): Promise<void> => {
     const input = { ...fields };
     const save = this.saveTail.catch(() => undefined).then(async () => {
       if (this.disposed) throw new WallpaperClientError("unauthorized", "Wallpaper controller has been disposed.");
+      if (this.snapshot.revision < 0) throw new Error(this.snapshot.error ?? "Wallpaper configuration has not loaded.");
       try {
         const result = await this.ctx.storage.patch<WallpaperConfiguration>(input, this.snapshot.revision);
         this.acceptConfiguration(result);
@@ -295,7 +285,7 @@ export class WallpaperController {
     this.selected = false;
     this.sourceKey = null;
     this.cancelBackground();
-    this.snapshot = { ...this.snapshot, intent: null, loadStatus: "idle", loadError: null };
+    this.snapshot = { ...this.snapshot, selected: null, intent: null, loadStatus: "idle", loadError: null };
     this.listeners.clear();
   }
 }
