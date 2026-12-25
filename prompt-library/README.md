@@ -2,7 +2,7 @@
 
 简体中文：[README.zh-CN.md](./README.zh-CN.md)
 
-A local plugin for **omp-desktop 0.7.11**. Save frequently used prompts as cards, organize and find them by category and tags, copy them to the clipboard, or attach the full body to a chat message. On first launch, 3 Chinese starter prompts are included—you can edit or delete them, and deleting all of them will not restore them.
+A local plugin for **omp-desktop 0.7.15**. Save frequently used prompts as cards, organize and find them by category and tags, copy them to the clipboard, or attach the full body to a chat message. On first launch, 3 Chinese starter prompts are included—you can edit or delete them, and deleting all of them will not restore them.
 
 ## 1. Install from Folder
 
@@ -22,7 +22,7 @@ npm run build
 | What you want to do | Where to open it |
 | --- | --- |
 | Manage prompts, categories, and tags; import or back up | Click **提示词库 (Prompt Library)** in the left sidebar, or search **打开提示词库 (Open Prompt Library)** in the Command Center. |
-| Search and use prompts while chatting | From the workspace/tab menu or that workspace's Command Center, choose **打开提示词速查面板 (Open Prompt Quick Panel)**. In 0.7.11, this opens or focuses the quick-panel tab in the current workspace. To view side by side, run **Split Pane Right** in the Command Center first, then open the quick panel in the right pane—or focus the existing quick-panel tab and run **Move Tab Right**. |
+| Search and use prompts while chatting | From the workspace/tab menu or that workspace's Command Center, choose **打开提示词速查面板 (Open Prompt Quick Panel)**. This opens or focuses the quick-panel tab in the current workspace. To view side by side, run **Split Pane Right** in the Command Center first, then open the quick panel in the right pane—or focus the existing quick-panel tab and run **Move Tab Right**. |
 | Send a long prompt as an attachment | In the chat composer, click **+ → 提示词库 (Prompt Library)**, search, and select an item. Tags and source notes are optional. The attachment snapshots the full text at selection time; later edits to the prompt will not alter already-attached items. |
 | Copy a template | When the body contains placeholders like `{{主题}}`, click **填空并复制 (Fill & Copy)**, fill in the values, and confirm; or copy the raw text directly. Usage count only increments after a successful copy. |
 
@@ -45,4 +45,4 @@ npm test
 npm run verify:desktop
 ```
 
-Tests and installed-app verification run against the real 0.7.11 plugin SDK. On Windows, verification looks for `%LOCALAPPDATA%\Programs\OMP Desktop\resources\app` by default; if installed elsewhere, set `OMP_DESKTOP_APP_DIR` to the actual `resources/app` directory. Verification uses temporary data, does not install the plugin, and does not write to your personal prompt library.
+Installed-app verification requires Desktop and its plugin SDK to match the `@omp-desktop/plugin` version in `package.json`. On Windows, verification looks for `%LOCALAPPDATA%\Programs\OMP Desktop\resources\app` by default; if installed elsewhere, set `OMP_DESKTOP_APP_DIR` to the actual `resources/app` directory. Verification uses temporary data, does not install the plugin, and does not write to your personal prompt library.

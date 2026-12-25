@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 
 const app = process.env.OMP_DESKTOP_APP_DIR || (process.platform === 'win32' && process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, 'Programs', 'OMP Desktop', 'resources', 'app') : null);
-assert(app && path.isAbsolute(app), '请把 OMP_DESKTOP_APP_DIR 指向已安装 0.7.11 的 resources/app 目录。');
+assert(app && path.isAbsolute(app), '请把 OMP_DESKTOP_APP_DIR 指向已安装的 OMP Desktop 的 resources/app 目录。');
 const pluginDirectory = fileURLToPath(new URL('../', import.meta.url));
 const installed = createRequire(path.join(app, 'package.json'));
 const local = createRequire(import.meta.url);
-assert.equal(installed('./package.json').version, '0.7.11');
-assert.equal(installed('@omp-desktop/plugin/package.json').version, '0.7.11');
+const desktopVersion = local('../package.json').peerDependencies['@omp-desktop/plugin'];
+assert.equal(installed('./package.json').version, desktopVersion);
+assert.equal(installed('@omp-desktop/plugin/package.json').version, desktopVersion);
 const { inspectPluginPackage, compilePackageEntries } = installed('@omp-desktop/plugin/compiler');
 const { PluginAttachmentSearchPayloadSchema } = installed('@omp-desktop/plugin/server');
 const { IsolatedPluginWorker } = installed('@omp-desktop/plugin/worker');
@@ -51,7 +52,7 @@ function checkBundle(bundle, allowed, label) {
   console.log(`${label}（${Buffer.byteLength(bundle)} 字节）共享依赖：${[...required].sort().join('、')}`);
 }
 
-console.log(`omp-desktop 0.7.11：${info.id} / ${info.format} / ${info.metadata.owner} / ${info.capabilities.join(', ')}`);
+console.log(`omp-desktop ${desktopVersion}：${info.id} / ${info.format} / ${info.metadata.owner} / ${info.capabilities.join(', ')}`);
 checkBundle(clientBundle, clientShared, 'clientBundle');
 checkBundle(serverBundle, serverShared, 'serverBundle');
 
@@ -127,7 +128,7 @@ try {
   worker = await IsolatedPluginWorker.start(workerOptions);
   assert.deepEqual(await search(''), items);
   assert.equal(await readFile(file, 'utf8'), original);
-  console.log('插件注册、命令入口、真实 0.7.11 工作进程、附件搜索及重启后样例持久化通过。');
+  console.log(`插件注册、命令入口、真实 ${desktopVersion} 工作进程、附件搜索及重启后样例持久化通过。`);
 } finally {
   await worker?.stop();
   await active.close();

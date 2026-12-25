@@ -14,5 +14,5 @@
     "capabilities": ["native.main"]
   },
   "devDependencies": { "esbuild": "0.28.2" },
-  "peerDependencies": { "@omp-desktop/plugin": "0.7.14", "zod": "^4.4.3" }
+  "peerDependencies": { "@omp-desktop/plugin": "0.7.15", "zod": "^4.4.3" }
 }
