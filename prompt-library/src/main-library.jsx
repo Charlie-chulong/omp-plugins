@@ -3,7 +3,7 @@ import { errorMessage } from './client-store.mjs';
 import { extractVariables, searchPrompts } from './domain.mjs';
 import { CategoryDialog, ConfirmDialog, downloadPrompt, ExportDialog, ImportDialog } from './main-dialogs.jsx';
 import { PromptEditor } from './main-editor.jsx';
-import { Icon } from './ui.jsx';
+import { ChoiceButtons, Icon } from './ui.jsx';
 
 const views = [
   { id: 'all', label: '全部提示词', icon: 'list' },
@@ -416,13 +416,10 @@ export function MainLibrary({ library, change, onCopy, notify }) {
               />
             </label>
             <div className="pl-main-results-tools">
-              <label className="pl-main-sort"><span>排序</span>
-                <select value={sort} onChange={event => setSortChoice(event.currentTarget.value)}>
-                  <option value="modified">最近修改</option>
-                  <option value="frequent">最常用</option>
-                  <option value="recent">最近使用</option>
-                </select>
-              </label>
+              <div className="pl-main-sort">
+                <ChoiceButtons label="排序" value={sort} onChange={setSortChoice}
+                  options={[['modified', '最近修改'], ['frequent', '最常用'], ['recent', '最近使用']]} />
+              </div>
               {hasTextFilter && <button type="button" className="pl-main-clear" onClick={clearFilters}>清除筛选</button>}
             </div>
             {tag !== undefined && <div className="pl-main-chip-row">

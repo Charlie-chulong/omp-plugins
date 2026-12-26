@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { extractVariables, searchPrompts } from './domain.mjs';
 import { errorMessage } from './client-store.mjs';
 import { PromptEditor } from './main-editor.jsx';
-import { Icon, Modal } from './ui.jsx';
+import { CategoryPicker, Icon, Modal } from './ui.jsx';
 
 function QuickEditor({ prompt, library, category, change, close, notify }) {
   const [dirty, setDirty] = useState(false);
@@ -65,10 +65,7 @@ export function QuickPanel({ library, change, onCopy, notify }) {
       <div className="pl-row pl-quick-filters">
         <button type="button" aria-pressed={!pinned} onClick={() => setPinned(false)}>全部</button>
         <button type="button" aria-pressed={pinned} onClick={() => setPinned(true)}><Icon name={pinned ? 'star-filled' : 'star'} />收藏</button>
-        <select aria-label="速查分类" value={selectedCategory === undefined ? 'all' : `category:${selectedCategory}`} onChange={(event) => setCategory(event.target.value === 'all' ? undefined : event.target.value.slice(9))}>
-          <option value="all">全部分类</option><option value="category:">未分类</option>
-          {library.categories.map((name) => <option key={name} value={`category:${name}`}>{name}</option>)}
-        </select>
+        <CategoryPicker includeAll categories={library.categories} value={selectedCategory} onChange={setCategory} />
       </div>
       <small className="pl-muted">{results.length} 条提示词 · 复制后可粘贴到聊天</small>
     </header>

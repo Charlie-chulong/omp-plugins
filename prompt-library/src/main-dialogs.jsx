@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { exportJson, exportMarkdown, importJson, importMarkdown } from './backup.mjs';
 import { errorMessage } from './client-store.mjs';
-import { downloadText, Icon, Modal } from './ui.jsx';
+import { ChoiceButtons, downloadText, Icon, Modal } from './ui.jsx';
 
 function useSubmission() {
   const [busy, setBusy] = useState(false);
@@ -149,13 +149,11 @@ export function ImportDialog({ onClose, onImport }) {
       <form className="pl-main-dialog" onSubmit={importText} aria-busy={busy}>
         <fieldset className="pl-main-edit-fields" disabled={busy}>
           <div className="pl-main-field-row">
-            <label className="pl-main-field">
+            <div className="pl-main-field">
               <span>内容格式</span>
-              <select value={format} onChange={event => { setFormat(event.currentTarget.value); setError(''); }}>
-                <option value="markdown">Markdown（.md）</option>
-                <option value="json">JSON（.json）</option>
-              </select>
-            </label>
+              <ChoiceButtons label="内容格式" value={format} options={[['markdown', 'Markdown（.md）'], ['json', 'JSON（.json）']]}
+                onChange={next => { setFormat(next); setError(''); }} />
+            </div>
             <label className="pl-main-file-pick">
               <input type="file" accept=".json,.md,.markdown" onChange={readFile} />
               <Icon name="upload" /> {reading ? '正在读取…' : '选择文件…'}

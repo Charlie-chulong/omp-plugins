@@ -4,6 +4,8 @@
 
 A local plugin for **omp-desktop 0.7.15**. Save frequently used prompts as cards, organize and find them by category and tags, copy them to the clipboard, or attach the full body to a chat message. On first launch, 3 Chinese starter prompts are included—you can edit or delete them, and deleting all of them will not restore them.
 
+Sorting and import format use buttons. In the editor and quick panel, click the current category to search and choose one. Enter selects a single match; Escape or an outside click cancels.
+
 ## 1. Install from Folder
 
 Requires Node.js 22.5 or newer. Run the following commands in this directory—an `omp-desktop` source checkout is not required:

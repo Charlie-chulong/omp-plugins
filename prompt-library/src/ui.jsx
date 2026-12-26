@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 const paths = {
   book: 'M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 1 1 0-4h14M8 7h8m-8 4h6',
@@ -26,6 +26,66 @@ export function Icon({ name, size = 16 }) {
     fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <path d={paths[filled ? 'star' : name]} />
   </svg>;
+}
+
+export function ChoiceButtons({ label, value, options, onChange }) {
+  return <div className="pl-choices" role="group" aria-label={label}>
+    {options.map(([key, text]) => <button key={key} type="button" aria-pressed={value === key}
+      onClick={() => onChange(key)}>{text}</button>)}
+  </div>;
+}
+
+export function CategoryPicker({ categories, value, onChange, includeAll = false }) {
+  const id = useId();
+  const trigger = useRef(null);
+  const panel = useRef(null);
+  const search = useRef(null);
+  const [query, setQuery] = useState('');
+  const label = includeAll ? '速查分类' : '分类';
+  const options = [
+    ...(includeAll ? [[undefined, '全部分类']] : []),
+    ['', '未分类'],
+    ...categories.map(name => [name, name]),
+  ];
+  const current = options.find(([key]) => key === value)?.[1] ?? `${value}（已移除）`;
+  const term = query.trim().toLowerCase();
+  const visible = options.filter(([, text]) => text.toLowerCase().includes(term));
+  function choose(key) {
+    panel.current.hidePopover();
+    trigger.current.focus();
+    onChange(key);
+  }
+  return <>
+    <button ref={trigger} type="button" className="pl-category-trigger" popoverTarget={id}
+      aria-haspopup="dialog" aria-label={`${label}：${current}`} title={current}>
+      <span>{current}</span><Icon name="chevron" size={14} />
+    </button>
+    <div ref={panel} id={id} className="pl-category-panel" popover="auto" role="dialog" aria-label={`选择${label}`}
+      onToggle={event => {
+        if (event.newState === 'open') search.current.focus();
+        else setQuery('');
+      }}>
+      <div className="pl-row">
+        <input ref={search} type="text" role="searchbox" placeholder="搜索分类" aria-label="搜索分类" value={query}
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (visible.length === 1) choose(visible[0][0]);
+          }} />
+        <button type="button" className="pl-icon-button" popoverTarget={id} popoverTargetAction="hide" aria-label="关闭分类">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="pl-category-list">
+        {visible.map(([key, text]) => <button type="button" key={key === undefined ? 'all' : `category:${key}`}
+          aria-pressed={key === value} onClick={() => choose(key)}>
+          {key === value && <Icon name="check" />}{text}
+        </button>)}
+        {!visible.length && <small role="status">没有匹配的分类</small>}
+      </div>
+    </div>
+  </>;
 }
 
 export function Modal({ title, onClose, children }) {

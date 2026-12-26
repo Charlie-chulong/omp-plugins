@@ -20,15 +20,23 @@ export const sharedStyles = `
 .pl-view-content{flex:1;min-height:0;min-width:0}
 .pl-root .pl-recovery{flex-shrink:0;max-height:55%;border-bottom:1px solid var(--pl-line)}
 .pl-root :where(h1,h2,h3,p,pre,ul){margin:0}
-.pl-root :where(button,input,select,textarea){font:inherit;color:inherit}
-.pl-root :where(button,select){cursor:pointer}
-.pl-root :where(button,input:not([type=file]):not([type=radio]):not([type=checkbox]),select,textarea){border:1px solid var(--pl-line);border-radius:7px;min-height:32px;padding:5px 10px;background:var(--pl-bg)}
-.pl-root :where(input,select,textarea){accent-color:var(--pl-accent);min-width:0;max-width:100%}
+.pl-root :where(button,input,textarea){font:inherit;color:inherit}
+.pl-root button{cursor:pointer}
+.pl-root :where(button,input:not([type=file]):not([type=radio]):not([type=checkbox]),textarea){border:1px solid var(--pl-line);border-radius:7px;min-height:32px;padding:5px 10px;background:var(--pl-bg)}
+.pl-root :where(input,textarea){accent-color:var(--pl-accent);min-width:0;max-width:100%}
+.pl-choices{display:flex;flex-wrap:wrap;gap:4px}
+.pl-root .pl-category-trigger{justify-content:space-between;min-width:0}
+.pl-category-trigger span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pl-category-trigger svg{transform:rotate(90deg)}
+.pl-root .pl-category-panel{position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 32px));max-height:80dvh;padding:12px;background:var(--pl-bg);color:var(--pl-text);border:1px solid var(--pl-line);border-radius:12px;box-shadow:0 8px 32px #0003}
+.pl-category-panel input{flex:1}
+.pl-category-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:8px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;padding:4px}
+.pl-root .pl-category-list button{justify-content:flex-start;text-align:left}
 .pl-root textarea{resize:vertical}
 .pl-root :where(input,textarea)::placeholder{color:var(--pl-muted);opacity:1}
 .pl-root :where(button){display:inline-flex;gap:6px;align-items:center;justify-content:center;text-align:center;max-width:100%;overflow-wrap:anywhere}
 .pl-root button:disabled{opacity:.58;cursor:not-allowed}
-.pl-root :where(button,textarea,input,select,summary):focus-visible{outline:2px solid var(--pl-accent);outline-offset:2px}
+.pl-root :where(button,textarea,input,summary):focus-visible{outline:2px solid var(--pl-accent);outline-offset:2px}
 .pl-root button:not(:disabled):active{filter:brightness(.93)}
 @media (hover:hover){.pl-root button:where(:not(.pl-primary)):where(:not(:disabled)):hover{background:var(--pl-hover)}}
 .pl-root :where(button,span)>svg{flex-shrink:0}
@@ -58,8 +66,8 @@ export const sharedStyles = `
 .pl-quick-title h1{display:flex;align-items:center;gap:6px;font-size:16px}
 .pl-quick-search{display:flex;align-items:center;gap:8px;border:1px solid var(--pl-line);border-radius:8px;padding-inline:8px;color:var(--pl-muted)}
 .pl-root .pl-quick-search input{border:0;flex:1;color:var(--pl-text)}
-.pl-quick-filters select{flex:1}
-.pl-root .pl-quick-filters button[aria-pressed=true]{background:var(--pl-selected);border-color:var(--pl-accent)}
+.pl-quick-filters .pl-category-trigger{flex:1}
+.pl-root :is(.pl-quick-filters,.pl-choices,.pl-category-list) button[aria-pressed=true]{background:var(--pl-selected);border-color:var(--pl-accent);color:var(--pl-text);font-weight:600}
 .pl-quick-results{overflow:auto;min-height:0;padding:12px;display:grid;align-content:start;gap:8px;list-style:none}
 .pl-quick-card{background:var(--pl-raised);border:1px solid var(--pl-line);border-radius:9px;padding:9px;min-width:0;overflow-wrap:anywhere}
 .pl-quick-card .pl-quick-name{flex:1;justify-content:flex-start;text-align:start;min-width:0;padding:4px;border-color:transparent;background:transparent}

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorMessage } from './client-store.mjs';
 import { extractVariables } from './domain.mjs';
-import { Icon } from './ui.jsx';
+import { CategoryPicker, Icon } from './ui.jsx';
 
 function initialDraft(prompt, defaultCategory) {
   return {
@@ -117,14 +117,10 @@ export function PromptEditor({ prompt, categories, defaultCategory, onSave, onCa
         <div className="pl-main-field">
           {newCategory === null ? (
             <div className="pl-main-field-row">
-              <label className="pl-main-field">
+              <div className="pl-main-field">
                 <span>分类</span>
-                <select value={draft.category} onChange={event => update('category', event.currentTarget.value)}>
-                  <option value="">未分类</option>
-                  {categoryMissing && <option value={draft.category} disabled>{draft.category}（已移除）</option>}
-                  {categories.map(category => <option key={category} value={category}>{category}</option>)}
-                </select>
-              </label>
+                <CategoryPicker categories={categories} value={draft.category} onChange={name => update('category', name)} />
+              </div>
               <button type="button" onClick={() => { setNewCategory(''); setError(''); }}><Icon name="plus" /> 新建分类</button>
             </div>
           ) : (
