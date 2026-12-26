@@ -2,6 +2,8 @@
 
 Optional folder-installed plugins and source examples for [OMP Desktop](https://github.com/iris-cat-dev/omp).
 
+Contributing: [插件开发与验收规范（简体中文）](CONTRIBUTING.md)
+
 - [agent-speed/](agent-speed/README.md): native local monitor, floating orbs, history, pricing, and leaderboards.
 - [wallpaper/](wallpaper/README.md): wallpaper selection, loading, and transparency.
 - [desktop-pet/](desktop-pet/README.md): desktop pet, authoring workflow, and bundled Iris assets.
